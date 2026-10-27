@@ -38,8 +38,8 @@ checkpoint.
 
 Nothing is running. The next open terms are A069179's a(7) — model median
 3.2×10¹⁷, seconds at the measured rate — through a(10) (median 1.3×10²⁸,
-about three weeks as built), and A066081's a(9) (median 1.3×10²⁴, minutes)
-and a(10) (median 3.3×10²⁷, about five days as built). Wroblewski's
+about nineteen days at round 1's rates), and A066081's a(9) (median
+1.3×10²⁴, minutes) and a(10) (median 3.3×10²⁷, about five days). Wroblewski's
 nine-pair bi-twin chain bounds A069179's a(9) at or below 1.125×10²³. The
 clocks at the engine's measured rates are in [BENCHMARKS.md](BENCHMARKS.md);
 the rounds that move them are in [OPTIMIZATION_LOG.md](OPTIMIZATION_LOG.md).

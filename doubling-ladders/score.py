@@ -143,14 +143,20 @@ _HEIGHTS = {"S7": KNOWN[FA][6], "B9": KNOWN[FB][8]}
 # identical stream on a repeat.  A shape without an entry prints its
 # fingerprint and scores 0.  The anchors' fingerprints live in SHAPES.
 FROZEN = {
-    "SCORE": (181, 27747170701173724912051184),
+    # SCORE, S11, B10 and B11 re-frozen 2026-10-27 (round 1): the wide
+    # launch doubled (CAND_PER_LAUNCH_WIDE 2^38), so sixteen launches cover
+    # twice the window they did -- the stream itself is unchanged (G9, and
+    # every round-1 A/B read it identical).  Round 0's were 181 /
+    # 27747170701173724912051184, 26 / 136888665541513469590760560, 188 /
+    # 22237799403139773564558604 and 38 / 7862662423752103129176622482.
+    "SCORE": (345, 34203502705331371041381684),
     "S7": (307, 58072616752114952),
     "S8": (6168, 58534840753757726916),
     "S9": (867, 70762655534301185137030),
-    "S11": (26, 136888665541513469590760560),
+    "S11": (58, 1951256539566823294781573820),
     "B9": (955, 368063891990068322771389),
-    "B10": (188, 22237799403139773564558604),
-    "B11": (38, 7862662423752103129176622482),
+    "B10": (360, 2874909674844683525124040),
+    "B11": (72, 1158304067289433317357561680),
 }
 # THE SHAPES THAT NAME A PAST PLAN'S WHEEL, kept beside the live shape of the
 # same index so its fingerprint survives a plan that moved (OPTIMIZATION.md
@@ -163,14 +169,17 @@ PAST_PLAN_SHAPES = {}
 # plan that moves is a new shape, frozen beside the old one with the paired
 # ratio in BENCHMARKS.md -- OPTIMIZATION.md Rule 4).
 SHAPE_TCHUNK = {
-    "SCORE": (20736, 1, 256),
+    # the wide shapes (SCORE, S11, B10, B11) re-frozen 2026-10-27 at round
+    # 1's 2^38 launch (OPTIMIZATION_LOG.md round 1): their windows doubled,
+    # so their fingerprints changed with them; the narrow shapes keep 2^37
+    "SCORE": (41472, 1, 256),
     "S7": (127616, 27, 160),      # one launch is the whole segment here
     "S8": (1083648, 1, 160),
     "S9": (27648, 1, 256),
-    "S11": (18688, 1, 256),
+    "S11": (37376, 1, 256),
     "B9": (44288, 1, 160),
-    "B10": (20736, 1, 256),
-    "B11": (18688, 1, 256),
+    "B10": (41472, 1, 256),
+    "B11": (37376, 1, 256),
 }
 
 

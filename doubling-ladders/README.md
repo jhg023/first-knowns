@@ -173,10 +173,10 @@ Wroblewski's nine-pair chain bounds A069179's a(9) at or below 1.125×10²³,
 under the model's P10 for that index: either he searched exhaustively, or
 a(9) is early; the campaign settles it in a minute either way. The clock to
 each median at the engine's measured rates is in
-[BENCHMARKS.md](BENCHMARKS.md); as built (round 0) a(7), a(8) and a(9) of
+[BENCHMARKS.md](BENCHMARKS.md); at round 1's rates a(7), a(8) and a(9) of
 A069179 and a(9) of A066081 are seconds to minutes, A066081's a(10) about
-five days and A069179's a(10) about three weeks at the median, and the
-a(11)s are years. The model has run early and late elsewhere in this
+five days and A069179's a(10) about nineteen days at the median, and the
+a(11)s are decades. The model has run early and late elsewhere in this
 repository (mean E 0.70 to 1.62): read the quantile table, not the median.
 
 ## Running it

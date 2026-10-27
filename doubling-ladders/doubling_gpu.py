@@ -897,7 +897,12 @@ Q3_MAX = 1 << 28
 # far side (0.9, one round for the whole tail) is a real loss.  Against the
 # inherited 0.5 it is 1.014x at n = 15 and 1.000x at n = 17: small, and taken
 # because it is free.
-TAIL_ROUND_DROP = 0.7
+# ... AND BACK TO 0.5 HERE (doubling-ladders round 1, 2026-10-27): the tail
+# is 6% of the device at the day-long filters and its rounds are lazy
+# packs; 0.5 against 0.7 read 1.008 and 1.009 at A069179 n = 10 in two
+# interleaved batches (1.111 against 1.102, 1.114 against 1.104, both on
+# the window depth above), 0.6 1.001.  Small, taken because it is free.
+TAIL_ROUND_DROP = 0.5
 TAIL_TPB = 256
 # LANES PER ITEM in a tail round.  The deep rounds hold a few thousand
 # items against thousands of primes each: one thread per item is a serial
@@ -2005,7 +2010,25 @@ Q3_FILL = 0.75
 # 0.0065 is 64 primes at n = 13 (surv 6.48e-3) and 88 at n = 60 (6.26e-3),
 # where the measured curves are flat; the queues the shallower window
 # leaves (2,400 entries a tile at n = 13) still fit four blocks a SM.
-BIT_SURV = 0.0065
+# ... AND 0.0043 HERE (doubling-ladders round 1, 2026-10-27).  A doubling
+# ladder's window prime kills 2n of its q residues (20 of 67..199 at n =
+# 10: 10-30% of what is left, not 2-3%), so 0.0065 was reached after 28
+# primes at n = 10, and the in-block round test -- a lazy pack of three
+# 32-bit reductions behind one 64-bit one, about 18 SASS instructions per
+# SURVIVING candidate per prime by Nsight Compute's census of the round
+# segments -- was paid by 0.65% of the candidates, against about 27
+# instructions a prime per 256-period window (eight funnel shifts, three
+# 64-bit shared loads, the ORs and the position).  Swept paired and
+# interleaved at the day-long filter with the depth forced, stream
+# identical: A069179 n = 10 (wide, 256 periods) lit 22 0.787, 28 1.000, 30
+# 1.022, 32 1.101, 36 1.096, 40 1.079, 44 1.036 -- and the deeper window
+# empties the shared queues enough for the (16, 2) tile, which is half of
+# it (lit 36 on the (8, 1) tile reads 1.042).  0.0043 is 32 primes at n =
+# 10 (survival 4.1e-3 after 32 primes, 4.5e-3 after 31), 35 at n = 9, 37
+# at n = 8, 39 at n = 7 and 29 at n = 11, and no plan moves; checked at
+# the openings (rule 5g): A069179 n = 7 1.179, n = 9 1.045, A066081 n = 9
+# 1.031; A066081 n = 10 1.113.  OPTIMIZATION_LOG.md round 1.
+BIT_SURV = 0.0043
 LIT_MAX = 100
 K2_SURV4 = 0.0001
 R2_DROP = 0.5
@@ -2059,7 +2082,17 @@ CAND_PER_LAUNCH4 = 1 << 37
 # n = 21*; 2^36 reads 1.008 at n = 20*.  Half the queue memory too.  (The
 # narrow 2^37 re-swept on v2 at n = 19*: 2^36 1.007, 2^35 0.997, 2^38 0.982 --
 # a tie, kept.)
-CAND_PER_LAUNCH_WIDE = 1 << 37
+# ... AND 2^38 HERE (doubling-ladders round 1, 2026-10-27): a wide launch at
+# A069179 n = 10 is 28 ms and its per-launch fixed costs (the offset table,
+# the memsets, the collect's sync) 1-2% of it, while the tail queue it fills
+# is 22 million items (the window leaves 1.6e-4 of the candidates after the
+# in-block rounds, a tenth of the cyclotomic ladders' share), so a 2^38
+# launch's queue stays in the L2.  Paired and interleaved on the window and
+# tail constants above: 1.004-1.011 at A069179 n = 10 in three batches
+# (1.106 / 1.112 / 1.124 against 1.102 / 1.104 / 1.111) and 1.007 at
+# A066081 n = 10 (1.121 against 1.113); a launch is 50 ms, the checkpoint
+# cadence 1.6 s, and the device buffers 1 GB.  The narrow record keeps 2^37.
+CAND_PER_LAUNCH_WIDE = 1 << 38
 # Groups in the window sieve are SINGLE primes by default: a pair's pattern
 # table is 1-9 KB and its gather touches every sector, where a single's
 # fits in two to five sectors and costs the L1 one wavefront.
@@ -6740,7 +6773,12 @@ def g21_lazy_rounds_are_exact():
     try:
         for lz in (True, False):
             ROUND_LAZY = lz
-            eng = GpuEngine(4, FA, p1=13, p2=23, p3=None, q2=4096, unit=210)
+            # the window depth PINNED (lit=20): at n = 4 a prime kills a
+            # small share, so the planner's BIT_SURV takes the window to the
+            # table cap and leaves the in-block rounds one round (round 1,
+            # 2026-10-27); the gate needs rounds to compare
+            eng = GpuEngine(4, FA, p1=13, p2=23, p3=None, q2=4096, unit=210,
+                            lit=20)
             streams[lz] = (eng.lazy, len(eng.rounds2),
                            eng.survivors_k(10 ** 12, 10 ** 12 + 4 * 10 ** 9))
     finally:
@@ -6758,9 +6796,9 @@ def g21_lazy_rounds_are_exact():
     keep_fold, keep_tl = ROUND_FOLD, TAIL_LITERAL
     keep_items, keep_fill = TAIL_LITERAL_ITEMS, TAIL_FILL
     WIDE_SPLIT = dict(p1=[13, 23, 37], p2=[17, 29], p3=[19], q2=4096,
-                      unit=2310, wide=True)
+                      unit=2310, wide=True, lit=20)
     folded = fold_trip = 0
-    NARROW = dict(p1=13, p2=23, p3=None, q2=4096, unit=210)
+    NARROW = dict(p1=13, p2=23, p3=None, q2=4096, unit=210, lit=20)
     try:
         ROUND_FOLD, TAIL_LITERAL = True, 16
         TAIL_LITERAL_ITEMS, TAIL_FILL = 0, 0
