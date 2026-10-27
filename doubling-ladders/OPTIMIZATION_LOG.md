@@ -226,9 +226,15 @@ it):
 | BIT_SURV 0.004 (33 primes) | 1.101 | same as 32 |
 | the NARROW record at the 88 periods it admits here / at 64 (against the shipped wide 256) | 0.678 / 0.600 | the planner's CREL table priced narrow-at-88 at 0.84 of wide-at-256; the measured penalty is twice that: the wide record at 256 periods is right at n = 10, by a wide margin |
 
+| the pattern table on the L1 path instead of shared memory (PAT_SHARED off), against the shipped set | 0.934 | and with CRT pairs for the three smallest window pairs 0.900, with every window group paired (35 KB of table) 0.519: the L1 path is slower per read and the bigger tables thrash it — the pairs are not affordable either way |
+
   With the shipped set the plan engine at A069179 n = 10 reads 8.4×10²¹
   X/s steady-state (50 ms launches, pipelined), against 7.5×10²¹ for the
-  inherited engine in the same harness.
+  inherited engine in the same harness. Nsight Compute on the shipped
+  kernel: 39.6×10⁹ warp-instructions a 2^38 launch — 4.3 thread-
+  instructions a candidate against 4.9 — IPC 2.61, SM throughput 76%, L1
+  78%, 74 registers and 15.5 KB of shared memory, 6 blocks a SM, 1.91
+  eligible warps a scheduler, 34.5% of issue cycles with none.
 
   At A066081 n = 10 the shipped set reads **1.121** (1.113 without the
   launch size; rounds 1.105-1.123). The deeper window pays twice: the
