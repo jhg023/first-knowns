@@ -993,11 +993,27 @@ over-sweep against a five-day remaining search), the carried-line clock
 worth its device ratio on a long hunt and nothing on a short one, and the
 same six-class option must lose at every opening filter — which an
 objective that prices the segment gives for free. **The owner's rule
-(CLAUDE.md 5j, 2026-10-13): over-sweep is not bought unless its expected
-hours are a small fraction of the hours the rate saves on the remaining
-search to that term.** So the disposition is per term, not per engine: 27 h
-against 1.3 days on a(21) from the cursor is a decline; 25 h against 44
-days on a(22) (2%) is admissible, and it is the owner's call to take it.
+(CLAUDE.md 5j): over-sweep is bought when the hours it saves exceed the
+hours it adds back, and the two numbers are written either way.** So the
+disposition is per term, not per engine: 27 h against 31 h on a(21) from
+the cursor is a wash and a decline; 25 h against 44 days on a(22) is taken
+when that filter is reached.
+
+**Amended 2026-10-27 (doubling-ladders, the three-class wheel with 67).**
+The first wording of the rule asked for the over-sweep to be "a small
+fraction" of what it buys; the owner replaced it with NET time -- "if the
+optimization saves more time than it adds back, I don't see a reason not
+to implement it" -- which is the planner's objective itself. The case: at
+n = 10 of both families 23 keeps three of its classes, so it leaves the
+wheel for the unit (13,123,110 = 570,570 · 23, three explicit classes)
+and 67 takes its place -- 1.4255x fewer candidates, measured 1.29x on the
+line at 224 periods (the per-candidate cost 0.87-0.89 of the plan's) for a
+67x longer unit: 24 h of expected over-sweep against 108 h saved to
+A069179's a(10) median (228 h on the mean search) and 27 h (59 h) on
+A066081's. Built at both as planner p2; the project's log rounds 2 and 3
+hold the parity, the A/Bs and the price. Price the mean search AND the
+median: the law's tail makes them disagree on a short search (A066081's
+margin to the median is three hours).
 
 **The recipe.** (1) For each small wheel prime list the classes it leaves;
 the product over the primes moved out is the class count `C`. (2) Check the

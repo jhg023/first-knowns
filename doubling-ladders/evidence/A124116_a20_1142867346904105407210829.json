@@ -1,0 +1,229 @@
+{
+ "sequence": "A124116",
+ "forms": "a(n) + 10^k, 1 <= k <= n",
+ "a(n)": 1142867346904105407210829,
+ "oeis_terms": {
+  "20": 1142867346904105407210829
+ },
+ "filter_n": 20,
+ "run": 20,
+ "index": 20,
+ "settles": [
+  20
+ ],
+ "conditions": {
+  "0": "a(n) + 10^1 prime",
+  "1": "a(n) + 10^2 prime",
+  "2": "a(n) + 10^3 prime",
+  "3": "a(n) + 10^4 prime",
+  "4": "a(n) + 10^5 prime",
+  "5": "a(n) + 10^6 prime",
+  "6": "a(n) + 10^7 prime",
+  "7": "a(n) + 10^8 prime",
+  "8": "a(n) + 10^9 prime",
+  "9": "a(n) + 10^10 prime",
+  "10": "a(n) + 10^11 prime",
+  "11": "a(n) + 10^12 prime",
+  "12": "a(n) + 10^13 prime",
+  "13": "a(n) + 10^14 prime",
+  "14": "a(n) + 10^15 prime",
+  "15": "a(n) + 10^16 prime",
+  "16": "a(n) + 10^17 prime",
+  "17": "a(n) + 10^18 prime",
+  "18": "a(n) + 10^19 prime",
+  "19": "a(n) + 10^20 prime"
+ },
+ "values": {
+  "0": 1142867346904105407210839,
+  "1": 1142867346904105407210929,
+  "2": 1142867346904105407211829,
+  "3": 1142867346904105407220829,
+  "4": 1142867346904105407310829,
+  "5": 1142867346904105408210829,
+  "6": 1142867346904105417210829,
+  "7": 1142867346904105507210829,
+  "8": 1142867346904106407210829,
+  "9": 1142867346904115407210829,
+  "10": 1142867346904205407210829,
+  "11": 1142867346905105407210829,
+  "12": 1142867346914105407210829,
+  "13": 1142867347004105407210829,
+  "14": 1142867347904105407210829,
+  "15": 1142867356904105407210829,
+  "16": 1142867446904105407210829,
+  "17": 1142868346904105407210829,
+  "18": 1142877346904105407210829,
+  "19": 1142967346904105407210829
+ },
+ "a(n)_factored": {
+  "7": 2,
+  "17": 2,
+  "19": 1,
+  "37": 1,
+  "331": 1,
+  "18341": 1,
+  "18910176053": 1
+ },
+ "verification": {
+  "mr_chain": true,
+  "sympy_bpsw": true,
+  "resieve_other_wheel": true,
+  "stopper_composite": true
+ },
+ "stopper": {
+  "k": 21,
+  "sign": "+",
+  "condition": "a(n) + 10^21 prime",
+  "value": 1143867346904105407210829,
+  "why": "composite",
+  "factor": 227
+ },
+ "certificates": {
+  "0": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904105407210839,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "1": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904105407210929,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "2": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904105407211829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "3": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904105407220829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "4": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904105407310829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "5": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904105408210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "6": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904105417210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "7": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904105507210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "8": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904106407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "9": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904115407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "10": {
+   "proof": "deterministic-mr",
+   "N": 1142867346904205407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "11": {
+   "proof": "deterministic-mr",
+   "N": 1142867346905105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "12": {
+   "proof": "deterministic-mr",
+   "N": 1142867346914105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "13": {
+   "proof": "deterministic-mr",
+   "N": 1142867347004105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "14": {
+   "proof": "deterministic-mr",
+   "N": 1142867347904105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "15": {
+   "proof": "deterministic-mr",
+   "N": 1142867356904105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "16": {
+   "proof": "deterministic-mr",
+   "N": 1142867446904105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "17": {
+   "proof": "deterministic-mr",
+   "N": 1142868346904105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "18": {
+   "proof": "deterministic-mr",
+   "N": 1142877346904105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "19": {
+   "proof": "deterministic-mr",
+   "N": 1142967346904105407210829,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  }
+ },
+ "certificates_verified": true,
+ "unproved": [],
+ "proof_routes": {
+  "deterministic-mr": 20
+ },
+ "also_settles": [],
+ "least_claim": {
+  "swept_from": 297811044217628807095230,
+  "campaign_started_at": 430442854738298199,
+  "swept_to": 1142867346904105407210829,
+  "floor": "a(19) = 291776180461905539138193, inclusive: the conditions nest",
+  "carried": "the line below 297811044217628807095230 was classified by the previous filter with runs read to the filter + 6 conditions",
+  "exception_zone": null,
+  "filter": 20,
+  "wheel": 97739102139031443090,
+  "sieve_depth": 8192,
+  "fermat_stage": 6,
+  "class": {
+   "unit": 4522,
+   "residues": [
+    2261
+   ]
+  },
+  "window_cap": null
+ },
+ "engine": "a124116-v1-p3-seg32-pbd224-cpl37w38-f6"
+}

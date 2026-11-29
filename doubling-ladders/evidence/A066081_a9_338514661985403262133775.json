@@ -1,0 +1,212 @@
+{
+ "sequence": "A066081",
+ "forms": "m + 2^j and m - 2^j, 0 < j <= n",
+ "m": 338514661985403262133775,
+ "oeis_terms": {
+  "9": 338514661985403262133775
+ },
+ "filter_n": 9,
+ "run": 18,
+ "pairs": 9,
+ "settles": [
+  9
+ ],
+ "conditions": {
+  "0": "m - 2^1 prime",
+  "1": "m + 2^1 prime",
+  "2": "m - 2^2 prime",
+  "3": "m + 2^2 prime",
+  "4": "m - 2^3 prime",
+  "5": "m + 2^3 prime",
+  "6": "m - 2^4 prime",
+  "7": "m + 2^4 prime",
+  "8": "m - 2^5 prime",
+  "9": "m + 2^5 prime",
+  "10": "m - 2^6 prime",
+  "11": "m + 2^6 prime",
+  "12": "m - 2^7 prime",
+  "13": "m + 2^7 prime",
+  "14": "m - 2^8 prime",
+  "15": "m + 2^8 prime",
+  "16": "m - 2^9 prime",
+  "17": "m + 2^9 prime"
+ },
+ "values": {
+  "0": 338514661985403262133773,
+  "1": 338514661985403262133777,
+  "2": 338514661985403262133771,
+  "3": 338514661985403262133779,
+  "4": 338514661985403262133767,
+  "5": 338514661985403262133783,
+  "6": 338514661985403262133759,
+  "7": 338514661985403262133791,
+  "8": 338514661985403262133743,
+  "9": 338514661985403262133807,
+  "10": 338514661985403262133711,
+  "11": 338514661985403262133839,
+  "12": 338514661985403262133647,
+  "13": 338514661985403262133903,
+  "14": 338514661985403262133519,
+  "15": 338514661985403262134031,
+  "16": 338514661985403262133263,
+  "17": 338514661985403262134287
+ },
+ "m_factored": {
+  "3": 1,
+  "5": 2,
+  "7": 1,
+  "11": 1,
+  "13": 1,
+  "19": 1,
+  "237316831929756743": 1
+ },
+ "verification": {
+  "mr_chain": true,
+  "sympy_bpsw": true,
+  "resieve_other_wheel": true,
+  "stopper_composite": true
+ },
+ "stopper": {
+  "j": 10,
+  "sign": "-",
+  "condition": "m - 2^10 prime",
+  "value": 338514661985403262132751,
+  "why": "composite",
+  "factor": 23
+ },
+ "certificates": {
+  "0": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133773,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "1": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133777,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "2": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133771,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "3": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133779,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "4": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133767,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "5": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133783,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "6": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133759,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "7": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133791,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "8": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133743,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "9": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133807,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "10": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133711,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "11": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133839,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "12": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133647,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "13": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133903,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "14": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133519,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "15": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262134031,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "16": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262133263,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  },
+  "17": {
+   "proof": "deterministic-mr",
+   "N": 338514661985403262134287,
+   "bound": 3317044064679887385961981,
+   "note": "Miller-Rabin is deterministic below the bound: the 7-base set under 2^64, the first 13 prime bases from 2^64 to psi_13 (Sorenson-Webster 2017)"
+  }
+ },
+ "certificates_verified": true,
+ "unproved": [],
+ "proof_routes": {
+  "deterministic-mr": 18
+ },
+ "also_settles": [],
+ "least_claim": {
+  "swept_from": 64606701602327559675,
+  "campaign_started_at": 64606701602327559675,
+  "swept_to": 338514661985403262133775,
+  "floor": "a(8) = 64606701602327559675, inclusive: the conditions nest",
+  "carried": null,
+  "exception_zone": null,
+  "filter": 9,
+  "wheel": 1922760350154212639070,
+  "sieve_depth": 8192,
+  "fermat_stage": 6,
+  "class": {
+   "unit": 570570,
+   "residues": [
+    285285
+   ]
+  }
+ },
+ "engine": "a066081-v1-p2-seg32-pbd224-cpl37w38-f3"
+}

@@ -97,6 +97,20 @@ follow; `assert_unit` refuses a unit with a prime that is not forced at
 the filter, or not squarefree, which is the one way this could thin the
 line.  r0 is NOT 0 on A066081 (m is odd): the class is unit/2.
 
+SPLIT CLASSES (planner p2, 2026-10-27).  A prime that keeps only a few
+classes at a filter may join the unit as a forced prime does, provided the
+campaign sweeps EVERY class it keeps: `SPLIT_PLANS` names such a prime per
+filter (23 at n = 10 of both families, three classes), `campaign_plan`
+hands the launcher the unit and `doubling_search.split_classes` of it, and
+`ClassEngine` runs one GpuEngine per class -- each built with an explicit
+`r0` through `assert_class` (admissible at every prime of the unit) rather
+than the strict `assert_unit` -- class after class inside every window,
+with the (j, u) cursor counting launches across the classes.  The period
+loses the split prime's factor, which is room for the next prime up (67);
+the coverage unit becomes a window of every class.  G9 pins each class to
+the CPU engine's dense line of that class, G24 the union to the one-class
+engine's stream and the class cursor's seams.
+
 EVERY FILTER EXISTS.  The form list at index n is the 2n linear forms,
 known for every n, so an engine can be built at any filter; the kernel
 cache is keyed on the FAMILY as well as n, because the kill sets are
@@ -189,9 +203,9 @@ from doubling_reference import (FAMILIES, FOUND, KNOWN, family,  # noqa: E402
                                 frontier, maxkills, nforms,
                                 value as _value, wheel_residues)
 from doubling_search import (NRES_MAX as _NRES_PROVED,      # noqa: E402
-                             Q2_DEFAULT, CpuEngine, assert_unit,
-                             forced_unit, k_ceil, k_floor,
-                             killed_residues, unit_residue,
+                             Q2_DEFAULT, CpuEngine, assert_class,
+                             assert_unit, forced_unit, k_ceil, k_floor,
+                             killed_residues, split_classes, unit_residue,
                              w_fast as w_count)
 
 # The families the mechanism gates run on: FA = A069179 (2^k*X -+ 1 for
@@ -705,11 +719,16 @@ def _window_depth(n, fam, unit, wheel, q2, nw, target=None, half=True):
     window of `nw` words (the engine's pb // 32)."""
     fam = family(fam)
     unit = int(unit)
-    target = BIT_SURV if target is None else float(target)
+    target = bit_surv(fam, n) if target is None else float(target)
     wset = frozenset(int(q) for q in wheel)
-    keeps = sorted(((q - w_count(q, n, fam)) / q, q)
-                   for q in primerange(2, int(q2) + 1)
-                   if unit % q and q not in wset)
+    # the ranking of every sieve prime, once per (filter, unit, depth), with
+    # the wheel's primes dropped from it -- a sorted list less some entries
+    # is the sorted list of the rest, so this is the ranking the per-wheel
+    # sort made (which walked the thousand primes to 8192 and their kill
+    # counts for every wheel and width the planner prices: 3 million calls
+    # and 15 s of the battery; OPTIMIZATION_LOG.md round 9)
+    keeps = [kq for kq in _sieve_keeps(n, fam, unit, int(q2))
+             if kq[1] not in wset]
     surv, qs = 1.0, []
     for i, (keep, q) in enumerate(keeps):
         if surv <= target or i >= LIT_MAX:
@@ -719,6 +738,14 @@ def _window_depth(n, fam, unit, wheel, q2, nw, target=None, half=True):
             return i
         surv *= keep
     return min(len(keeps), LIT_MAX)
+
+
+@_lru_cache(maxsize=None)
+def _sieve_keeps(n, fam, unit, q2):
+    """((keep(q), q), ...) for every prime q <= q2 outside the unit, sorted
+    -- the window's ranking before a wheel takes its primes out of it."""
+    return tuple(sorted(((q - w_count(q, n, fam)) / q, q)
+                        for q in primerange(2, int(q2) + 1) if unit % q))
 
 
 def _record_for(Wp, q2, pb):
@@ -947,7 +974,7 @@ REDUCE_MAX = 1 << 64
 _MODCACHE = {}
 
 
-def wheel(n, fam, p1, lo=1, unit=1):
+def wheel(n, fam, p1, lo=1, unit=1, r0=None):
     """(W, RES): residues mod W = prod(lo < q <= p1, q not | unit) that no
     such q kills -- in UNIT space, i.e. residues of k' = k / unit.
 
@@ -975,7 +1002,13 @@ def wheel(n, fam, p1, lo=1, unit=1):
     # unit at n = 10 of A070737, 13 at n = 12; on A072942 it is a different
     # set at every index), so an off-by-one filter is the easiest mistake
     # in the project.
-    assert_unit(n, fam, unit)
+    if r0 is None:
+        assert_unit(n, fam, unit)
+    else:
+        # an explicit class of a unit holding a SPLIT prime (SPLIT_PLANS):
+        # admissible at every prime of the unit, the class list's business
+        # that every class is swept (G24)
+        assert_class(n, fam, unit, r0)
     # `p1` may be an explicit SEQUENCE of primes rather than an upper bound:
     # the wheel here is a SUBSET of the primes, not a prefix (wheel_candidates says
     # why), so a level is a list.  An int keeps the old meaning, which is what
@@ -984,7 +1017,7 @@ def wheel(n, fam, p1, lo=1, unit=1):
           else [q for q in primerange(lo + 1, p1 + 1) if unit % q])
     W, count = 1, 1
     for q in qs:
-        count *= q - len(killed_residues(q, n, fam, unit))
+        count *= q - len(killed_residues(q, n, fam, unit, r0))
     if count > RES_MAX:
         raise ValueError(
             f"a one-level wheel over ({lo}, {p1}] at n={n} would hold "
@@ -992,7 +1025,7 @@ def wheel(n, fam, p1, lo=1, unit=1):
             f"two levels instead -- that is what P2 is for")
     res = np.zeros(1, dtype=np.int64)
     for q in qs:
-        bad = np.array(killed_residues(q, n, fam, unit), dtype=np.int64)
+        bad = np.array(killed_residues(q, n, fam, unit, r0), dtype=np.int64)
         cand = (res[None, :] + W * np.arange(q, dtype=np.int64)[:, None])
         cand = cand.ravel()
         res = np.sort(cand[~np.isin(cand % q, bad)])
@@ -1000,11 +1033,12 @@ def wheel(n, fam, p1, lo=1, unit=1):
     return W, res
 
 
-def engine_kills(q, n, fam, unit=1):
+def engine_kills(q, n, fam, unit=1, r0=None):
     """The residues an engine's tables kill for sieve prime q: K(q, S) in
-    class space (killed_residues).  Every table the engine holds is built
-    from this, at construction; nothing reads a kill set at run time."""
-    return killed_residues(q, n, fam, unit)
+    class space (killed_residues), at the forced class or at an explicit
+    class r0 of a split unit.  Every table the engine holds is built from
+    this, at construction; nothing reads a kill set at run time."""
+    return killed_residues(q, n, fam, unit, r0)
 
 
 def _table_bytes(Q, reps):
@@ -1062,6 +1096,24 @@ WINDOW_TABLE_BYTES = 12 << 10
 # False keeps the two-period pattern and no reduction (the A/B arm; G14
 # reads the kernel's window through either).
 WINDOW_HALF = True
+# ... EXCEPT WHERE THE WINDOW'S PRIMES ARE SMALL (WINDOW_FULL_BYTES; this
+# project's round 6, 2026-11-15).  At the campaign filters the window holds
+# 29 to 39 primes below 300, so the two-period table is small too, and with
+# it the position needs no reduction (the IMNMX a prime goes) and every
+# group can be read from a quad table (one LDS.128 and one LDS.64 a prime
+# for three LDS.64).  The fifth block a SM that the bigger table costs is
+# free here: the shipped kernel padded to 5 blocks reads 1.000 (to 4 blocks
+# 0.956, to 3 0.874).  Paired and interleaved, the stream identical on
+# every run: 1.028 for the two periods alone, 1.017 for the quads alone and
+# 1.051 for both at A066081 n = 10; 1.052 at A069179 n = 10; 1.078 / 1.066 /
+# 1.043 at A069179 n = 7 / 8 / 9, 1.076 at A066081 n = 9 and 1.012 at both
+# n = 11 (OPTIMIZATION_LOG.md round 6).  An engine takes the layout where
+# the two-period PLAIN table of its window is at most this many bytes; the
+# deep windows of the anchors (n = 3 and 4, at the table cap) keep the
+# halved pairs table -- with both switches global they read 0.3 of their
+# rate.  The window's DEPTH is planned on the halved table either way
+# (window_depth, G18).  0 is the A/B arm.
+WINDOW_FULL_BYTES = 4 << 10
 
 
 def window_plain_bytes(qs, nw, half=None):
@@ -2029,6 +2081,29 @@ Q3_FILL = 0.75
 # the openings (rule 5g): A069179 n = 7 1.179, n = 9 1.045, A066081 n = 9
 # 1.031; A066081 n = 10 1.113.  OPTIMIZATION_LOG.md round 1.
 BIT_SURV = 0.0043
+# ... AND PER FILTER WHERE THE SWEEP AT THAT FILTER MOVED IT (rule 5g:
+# a constant swept at one filter is a guess at another; OPTIMIZATION_LOG.md
+# round 9).  Re-swept at each day-long filter of the other bases on
+# 2026-11-27, paired and interleaved with the stream identical, the depth
+# forced: A341217 k = 10 (34 primes planned) 30 0.958, 32 0.904, 36 1.004-
+# 1.006, 38 0.994, 40 1.011 (inside the A/A's 0.987-1.002), 41 0.983, 44
+# 0.919; A049500 n = 21 (27) 24 0.929, 29 1.007, 31 0.991; A124116 n = 21
+# (37) 34 0.889, 39 0.999, 41 1.004 -- flat, 0.0043 stands there.  At
+# A354456 n = 21 (31 planned, 17.0 KB of shared memory, 5 blocks a SM) one
+# prime more empties the in-block queues to 15.9 KB and a sixth block fits:
+# 32 / 33 / 34 primes read 1.030 / 1.025 / 1.025 over nine rounds against
+# two A/A arms at 1.001.  Survival is 3.97e-3 after 31 primes there and
+# 3.61e-3 after 32, so 0.0038 takes 32; the planned wheel and width do not
+# move (`plan` reads the same target for every wheel it prices there).
+BIT_SURV_BY_FILTER = {("A354456", 21): 0.0038}
+
+
+def bit_surv(fam, n):
+    """The window's survival target at filter n of family F: BIT_SURV, or
+    the per-filter value its own sweep measured (BIT_SURV_BY_FILTER)."""
+    return BIT_SURV_BY_FILTER.get((family(fam), int(n)), BIT_SURV)
+
+
 LIT_MAX = 100
 K2_SURV4 = 0.0001
 R2_DROP = 0.5
@@ -2255,6 +2330,94 @@ WINDOW_ADDR_MUL = True
 # multiply-bound, so a third of their arithmetic returns little.
 ROUND_MOD32 = True
 ROUND_PACK_MAX = 3
+# THE FOLDED ROUNDS TEST A PRIME BY AN INVERSE PRODUCT (ROUND_HASH; round 7,
+# 2026-11-21, measured at A066081 n = 10).  A pack's modulus M is odd, so
+# y = xp * M^-1 mod 2^64 is exact arithmetic on the word, and for a prime q
+# of the pack with c = M/q the 32-bit product u = (hi32(y) * c) mod 2^32
+# carries xp mod q in its TOP BITS.  With U = u * 2^32:
+#     q*U = xp - M*lo32(y) + h*2^64        for one integer h in [0, q],
+# so xp == -h*2^64 (mod q), because q divides M; and q*U - h*2^64 lies in
+# [-E, R], E = M*(2^32 - 1) and R the bound on xp (xp = offp + jj*(W' mod M)
+# <= W' - 1 + (PV - 1)*(W' mod M)).  The values of U that belong to one h
+# are therefore an interval (E + R)/q long, the intervals 2^64/q apart, and
+# a bin of 2^(64 - bits) that no two of them meet names h: the top `bits`
+# bits of u index a table of 2^bits verdicts.  round_hash_plan walks the
+# q + 1 intervals and takes the smallest such table, so the plan it returns
+# is its own proof; the bins need about 1.1 q (512 for the primes to 450 at
+# n = 10, 1024 above).
+#
+# A pack of three costs one 64-bit multiply and, a prime, one 32-bit
+# multiply, a shift and a load; the lazy Barrett chain (ROUND_LAZY) pays a
+# 64-bit multiply-high and a multiply a pack and, a prime, a multiply-high,
+# a multiply, a subtract, an add, two shifts and a load.  The verdict of bin
+# i is the round table's own bit at (base mod q) + label(i), so the base
+# rides in the table: the verdicts are rebuilt on the host at every launch
+# base (once a segment) and follow the round table in g2bits.  The first
+# ROUND_HASH_BYTES round primes (the first round, which every window
+# survivor reaches) keep a byte a bin; the rest a bit a bin, an eighth of
+# the L1 footprint for two instructions a test.  Taken where the rounds are
+# folded and lazy (the wide record), by every pack of table groups that has
+# a plan of at most 2^ROUND_HASH_BITS bins a prime.
+#
+# The idea -- the top bits of an inverse product as a perfect hash of the
+# residue, and one inverse shared by the primes of a pack -- is Codex's,
+# from its GPU experiments of 2026-11-17 at this filter (CODEX_REVIEWS.md);
+# the implementation, the interval-walk plan and the gate (G25) are this
+# engine's own.  False is the A/B arm: the lazy chain, which G21 still pins.
+ROUND_HASH = True
+ROUND_HASH_BYTES = 10
+ROUND_HASH_BITS = 11
+
+
+def round_hash_plan(M, q, bound, bits_max=None):
+    """(bits, labels) for prime q in a pack of modulus M and inputs
+    0 <= xp <= bound, or None where no table of at most 2^bits_max bins
+    exists.  labels[i] is xp mod q for EVERY input whose
+    u = (hi32(xp * M^-1 mod 2^64) * (M/q)) mod 2^32 has top `bits` bits i
+    (a bin no input reaches is labelled 0).
+
+    The plan is its own proof: for each h in [0, q] the values U = u * 2^32
+    an input can produce lie in [(h*2^64 - E)/q, (h*2^64 + bound)/q]
+    (ROUND_HASH's comment), every bin such an interval touches is labelled
+    -h*2^64 mod q, and a table is refused the moment two intervals with
+    different labels touch one bin."""
+    N = 1 << 64
+    M, q, bound = int(M), int(q), int(bound)
+    if q < 2 or M % q or M % 2 == 0 or bound < 0:
+        raise ValueError("round_hash_plan: q must divide the odd modulus M")
+    E = M * ((1 << 32) - 1)
+    if E + bound >= N:
+        return None
+    bits_max = ROUND_HASH_BITS if bits_max is None else bits_max
+    for bits in range(1, min(bits_max, 32) + 1):
+        w = N >> bits
+        labels = [-1] * (1 << bits)
+        ok = True
+        for h in range(q + 1):
+            lo = max(0, -((E - h * N) // q))
+            hi = min(N - 1, (h * N + bound) // q)
+            if lo > hi:
+                continue
+            rho = (-h * N) % q
+            for i in range(lo // w, hi // w + 1):
+                if labels[i] not in (-1, rho):
+                    ok = False
+                    break
+                labels[i] = rho
+            if not ok:
+                break
+        if ok:
+            return bits, [max(v, 0) for v in labels]
+    return None
+
+
+def round_hash_index(xp, M, q, bits):
+    """The bin the kernel computes for the input xp, in Python integers:
+    v = hi32(xp * M^-1 mod 2^64), u = (v * (M/q)) mod 2^32, u >> (32 - bits)
+    -- the arithmetic _round_mod32 emits, which G25 holds to xp mod q."""
+    N = 1 << 64
+    v = ((int(xp) * pow(int(M), -1, N)) % N) >> 32
+    return ((v * (int(M) // int(q))) & 0xFFFFFFFF) >> (32 - bits)
 # THE WINDOW'S LIVE WORDS STAY IN REGISTERS FOR THE EXTRACTION (XREG): the
 # XE residues' windows are unrolled and their live words and survivor count
 # kept in registers, where the inherited kernel stored them to a shared
@@ -2387,6 +2550,8 @@ WINDOW_QUAD = True
 # three blocks a SM and half the residues a block for two LSU instructions
 # a prime: 0.982 against 1.139 for the pairs table (paired, interleaved,
 # OPTIMIZATION_LOG.md round 1).  True is the A/B arm.
+# ... AND ON WHEREVER THE TWO-PERIOD TABLE IS (WINDOW_FULL_BYTES, round 6):
+# an engine with a small window reads every group on quads.
 WINDOW_QUAD_ALL = False
 # ... AND A QUAD-TABLE GROUP READS ONLY THE WORDS IT NEEDS (WINDOW_READ_MIN):
 # ceil(Q / 32) + 1 for a periodic prime -- three words (one LDS.64 and one
@@ -3236,13 +3401,21 @@ class GpuEngine:
                  q2=None, tpb=TPB_DEFAULT, cpt=None, spb=None,
                  jpt=None, lit=None, k2=None, qcap_sigma=QCAP_SIGMA,
                  nu=None, unit=1, pb=None, tchunk=None, bit_group_max=None,
-                 wide=None, seg_cap=None, xe=None, lds64=None, prp=0):
+                 wide=None, seg_cap=None, xe=None, lds64=None, prp=0,
+                 r0=None):
         import cupy as cp
         self.cp = cp
         self.n = int(n)
         self.fam = family(fam)
         self.s = 0                  # no sign here; kept for config()
-        self.unit = assert_unit(self.n, self.fam, unit)
+        # THE CLASS: the forced unit's one residue (the strict guard), or an
+        # EXPLICIT residue of a unit holding a split prime -- one of
+        # split_classes, which ClassEngine sweeps every one of (SPLIT_PLANS)
+        if r0 is None:
+            self.unit = assert_unit(self.n, self.fam, unit)
+            self._r0 = None
+        else:
+            self.unit, self._r0 = assert_class(self.n, self.fam, unit, r0)
         self.nforms = nforms(self.fam, self.n)
         # A prime kills up to gcd(k, l - 1) residues per power form, so the
         # PROVED bound is n(n+1)/2 (+1 for the form q), and a filter whose
@@ -3290,10 +3463,10 @@ class GpuEngine:
             raise ValueError(f"pb = {self.pb} must be a multiple of 32 in "
                              f"[32, 256]: the window is NW 32-bit words")
         fam = self.fam
-        _nf, _u = self.n, self.unit
-        self.kills = (lambda q: engine_kills(q, _nf, fam, _u))
+        _nf, _u, _r = self.n, self.unit, self._r0
+        self.kills = (lambda q: engine_kills(q, _nf, fam, _u, _r))
 
-        self.W1, res1 = wheel(n, fam, p1, unit=self.unit)
+        self.W1, res1 = wheel(n, fam, p1, unit=self.unit, r0=self._r0)
         if self.W1 >= 1 << 32:
             raise ValueError(
                 f"first-level wheel modulus {self.W1} needs more than u32; "
@@ -3305,7 +3478,7 @@ class GpuEngine:
         # keeps ONE residue at that prime, and a level read as absent there
         # would drop its prime from the period.
         if _level_present(p2, p1):
-            W2a, res2 = wheel(n, fam, p2, lo=p1, unit=self.unit)
+            W2a, res2 = wheel(n, fam, p2, lo=p1, unit=self.unit, r0=self._r0)
             self.R2 = int(res2.size)
             if self.R2 > 65535:
                 raise ValueError(
@@ -3316,7 +3489,8 @@ class GpuEngine:
             W2a, res2, self.R2 = 1, None, 1
             wheel_top = p1
         if W2a > 1 and _level_present(p3, wheel_top):
-            W2b, res3 = wheel(n, fam, p3, lo=wheel_top, unit=self.unit)
+            W2b, res3 = wheel(n, fam, p3, lo=wheel_top, unit=self.unit,
+                              r0=self._r0)
             self.R3 = int(res3.size)
             if self.R3 > 65535:
                 raise ValueError(
@@ -3349,7 +3523,9 @@ class GpuEngine:
         # (doubling_search.killed_residues).  r0 < unit, so the periods of x
         # and of t share their boundaries: every candidate below j*W has
         # t below j*W' and vice versa.
-        self.r0 = unit_residue(self.n, self.fam, self.unit)
+        self.r0 = (unit_residue(self.n, self.fam, self.unit)
+                   if self._r0 is None else int(self._r0))
+        self.classes = (self.r0,)        # the classes this engine sweeps
         # THE RECORD, AND THE PERIODS A SEGMENT HOLDS.  Narrow (v2): the
         # candidate past the window sieve is a u64 offset within the launch,
         # exact while (PV + 1) W' + q2 < 2^64 -- 179 periods on the full
@@ -3464,13 +3640,22 @@ class GpuEngine:
                     return i
             return len(self.primes)
 
-        self.lit_target, self.k2_target = BIT_SURV, K2_SURV4
+        self.lit_target, self.k2_target = bit_surv(self.fam, self.n), K2_SURV4
         self.lit = (min(depth_for(self.lit_target, WINDOW_TABLE_BYTES),
                         LIT_MAX) if lit is None
                     else min(lit, len(self.primes)))
         self.k2 = (min(max(self.lit, depth_for(self.k2_target)),
                        self.lit + K2_ROUND_PRIMES_MAX) if k2 is None
                    else min(max(k2, self.lit), len(self.primes)))
+        # THE SMALL WINDOW'S LAYOUT (WINDOW_FULL_BYTES): two periods and every
+        # group on quads where the two-period plain table is small.  Chosen
+        # AFTER the depth, which is planned on the halved table.
+        self.full = bool(
+            self.half and WINDOW_FULL_BYTES and self.lit > 0
+            and window_plain_bytes(self.primes[:self.lit], self.nw, False)
+            <= WINDOW_FULL_BYTES)
+        if self.full:
+            self.half = False
         # the window-sieve groups: single primes unless told otherwise
         bgm = BIT_GROUP_MAX if bit_group_max is None else int(bit_group_max)
         self.groups = lit_groups(self.primes, self.lit, budget=max(bgm, 1))
@@ -3598,9 +3783,6 @@ class GpuEngine:
                 Q *= self.primes[i]
             self.gmods.append(Q)
         v = r1u + np.uint64(self.W1) * A.astype(np.uint64)   # < 2^63 + 2^32
-        x0 = np.empty((len(self.groups), self.R1), dtype=np.uint64)
-        for gi, (Q, dinv) in enumerate(zip(self.gmods, self.dinvs)):
-            x0[gi] = (v % np.uint64(Q)) * np.uint64(dinv) % np.uint64(Q)
         self.x0_dtype = (np.uint16 if max(self.gmods, default=1) < X0_DTYPE_MAX16
                          else np.uint32)
         # NEPACK: two groups to a u32 word, group 2k in the low half and
@@ -3629,7 +3811,7 @@ class GpuEngine:
         if self.periodic and WINDOW_QUAD and 4 <= self.nw <= 7:
             for gi, Q in enumerate(self.gmods):
                 k = window_reads(Q, self.nw, True)
-                if k > 4 and not WINDOW_QUAD_ALL:
+                if k > 4 and not (WINDOW_QUAD_ALL or self.full):
                     continue
                 if not WINDOW_READ_MIN:
                     k = 4 if k <= 4 else self.nw + 1
@@ -3658,15 +3840,38 @@ class GpuEngine:
                 self._patdev, self.pat_offs_dev = self._pat, list(self.pat_offs)
             self.d_pat = cp.asarray(self._patdev)
         _set_quads(self._quad_ok)
+        # THE x0 TABLE IS BUILT ON THE DEVICE (2026-11-27, OPTIMIZATION_LOG.md
+        # round 9): x0[g][t] = (v_t mod Q_g) * Dinv_g mod Q_g, the same
+        # integers in uint64 on either side (v < 2^63 + 2^32, the product
+        # below Q^2 < 2^64), packed two groups to a word under NEPACK exactly
+        # as the host packing did (group 2k low, 2k + 1 high, an odd last
+        # group alone).  numpy's uint64 modulo and the packing were 2.6 s of a
+        # 3.6 s build at A341217 k = 10 (R1 = 10.0M, 34 groups), paid by
+        # every gate and drill that builds a day-long engine and by every
+        # campaign start; G14 and G22 read the table back against the
+        # definition, and every frozen fingerprint is the stream it feeds.
+        dv = cp.asarray(v)
+        ng = len(self.groups)
+
+        def _x0_row(gi):
+            Q, dinv = cp.uint64(self.gmods[gi]), cp.uint64(self.dinvs[gi])
+            return (dv % Q) * dinv % Q
         if self.nepack:
-            self.ngx = (len(self.groups) + 1) // 2
-            xp = np.zeros((self.ngx, self.R1), dtype=np.uint64)
-            xp[:] = x0[0::2]
-            xp[:len(self.groups) // 2] |= x0[1::2] << np.uint64(16)
-            self.d_x0 = cp.asarray(xp.astype(np.uint32).ravel())
+            self.ngx = (ng + 1) // 2
+            xp = cp.empty((self.ngx, self.R1), dtype=cp.uint32)
+            for k in range(self.ngx):
+                row = _x0_row(2 * k)
+                if 2 * k + 1 < ng:
+                    row |= _x0_row(2 * k + 1) << cp.uint64(16)
+                xp[k] = row.astype(cp.uint32)
+            self.d_x0 = xp.ravel()
         else:
-            self.ngx = len(self.groups)
-            self.d_x0 = cp.asarray(x0.astype(self.x0_dtype).ravel())
+            self.ngx = ng
+            x0d = cp.empty((ng, self.R1), dtype=self.x0_dtype)
+            for gi in range(ng):
+                x0d[gi] = _x0_row(gi).astype(self.x0_dtype)
+            self.d_x0 = x0d.ravel()
+        del dv
         self.d_jmod = cp.zeros(max(len(self.groups), 1), dtype=np.uint32)
         self._jmod = np.zeros(max(len(self.groups), 1), dtype=np.uint32)
 
@@ -4058,6 +4263,36 @@ class GpuEngine:
             n, fam, self.primes, self.groups2, table="g2bits", indent=8,
             pname="g2p", unit=self.unit, wide=self.wide and not self.fold,
             reps3=self.lazy, kills=self.kills)
+        # ROUND_HASH: the packs tested by inverse product.  Their verdict
+        # tables follow the round table's words in g2bits (4-byte aligned)
+        # and are rebuilt per launch base (round_hash_table).
+        # _rhash[gi] = (byte offset, bits, labels, M, bound, a byte a bin?)
+        self._g2bits_words = int(g2table.size)
+        self._rhash, self._rhash_bytes = {}, 0
+        if ROUND_HASH and self.lazy and self.fold and self.groups2:
+            qs2 = self._g2q_list()
+            g0 = 0
+            for grp in self.rounds2:
+                for pack, M in self.round_packs(g0, g0 + len(grp)):
+                    if M % 2 == 0 or any(self.gdesc2[gi][0] != "table"
+                                         for gi in pack):
+                        continue
+                    bound = self.Wp - 1 + (self.pv - 1) * (self.Wp % M)
+                    plans = [round_hash_plan(M, qs2[gi], bound) for gi in pack]
+                    if any(p is None for p in plans):
+                        continue
+                    for gi, (bits, labels) in zip(pack, plans):
+                        wide_bin = gi < ROUND_HASH_BYTES
+                        self._rhash[gi] = (self._rhash_bytes, bits,
+                                           np.array(labels, dtype=np.int64),
+                                           M, int(bound), wide_bin)
+                        size = (1 << bits) if wide_bin else (1 << bits) // 8
+                        self._rhash_bytes += max(4, -(-size // 4) * 4)
+                g0 += len(grp)
+        if self._rhash:
+            g2table = np.concatenate(
+                [g2table, np.zeros(self._rhash_bytes // 4, dtype=np.uint32)])
+        self._g2table = g2table
         self.d_g2bits = cp.asarray(g2table)
         # the rounds in the window's coordinates (ROUND_WINDOW): the window's
         # own tables, built for the round primes -- a pattern in periods, the
@@ -4288,6 +4523,8 @@ class GpuEngine:
                    self.xe, X0_SHARED, UNROLL, QUEUE_PINGPONG, self.rwin,
                    self.lds64, WINDOW_ADDR_MUL, ROUND_MOD32, ROUND_PACK_MAX,
                    EXTRACT_REGS, self.lazy, self.qword, self.nepack,
+                   tuple((gi, off, bits, wb) for gi, (off, bits, _l, _m, _b, wb)
+                         in sorted(self._rhash.items())),
                    self.pre_table, self.nrow, self.periodic, self.fold,
                    tuple(self.tail_lit), TAIL_PACK_MAX,
                    tuple(sorted(self._quad.items())), MASK_HOIST,
@@ -4941,6 +5178,29 @@ extern "C" __global__ void nebuild(
             # (the base rides the table index, g2p, exactly as it does there)
             xs = (f"(offp + (unsigned long long)jj * {self.Wp % M}ULL)"
                   if self.fold else "offp")
+            if pack[0] in self._rhash:
+                # ROUND_HASH: one inverse product a pack; a prime, one 32-bit
+                # product and a verdict byte (or bit) from the tables that
+                # follow the round table.  The verdicts are 0 or 1 in bit 0,
+                # which is all the round reads (`kill & 1` when lazy).
+                b0 = 4 * self._g2bits_words
+                tests = []
+                for gi in pack:
+                    off, bits, _labels, _M, _bound, wide_bin = self._rhash[gi]
+                    u = "v" if M == qs[gi] else f"(v * {M // qs[gi]}u)"
+                    if wide_bin:
+                        tests.append(f"kill |= ((const unsigned char*)g2bits)"
+                                     f"[{b0 + off}u + ({u} >> {32 - bits})];")
+                    else:
+                        tests.append(f"{{ const unsigned int i = {u} >> "
+                                     f"{32 - bits}; kill |= g2bits["
+                                     f"{(b0 + off) // 4}u + (i >> 5)] >> "
+                                     f"(i & 31u); }}")
+                out.append(f"{{ const unsigned long long xp = {xs}; "
+                           f"const unsigned int v = (unsigned int)((xp * "
+                           f"{pow(M, -1, 1 << 64)}ULL) >> 32); "
+                           + " ".join(tests) + " }")
+                continue
             head = (f"{{ const unsigned long long xp = {xs}; "
                     f"unsigned int rm = (unsigned int)xp - "
                     f"(unsigned int)__umul64hi(xp, {mg}ULL) * {M}u; "
@@ -4967,6 +5227,24 @@ extern "C" __global__ void nebuild(
                                  f"kill |= (g2bits[b >> 5] >> (b & 31)) & 1u; }}")
             out.append(head + " " + " ".join(tests) + " }")
         return out
+
+    def round_hash_table(self, base):
+        """g2bits for a launch base: the round table, then ROUND_HASH's
+        verdicts -- bin i of a prime holds the round table's own bit at
+        (base mod q) + labels[i], the verdict of every candidate whose
+        inverse product falls in the bin (a byte a bin, or a bit)."""
+        tab = self._g2table
+        raw = tab.view(np.uint8)
+        b0 = 4 * self._g2bits_words
+        for gi, (off, bits, labels, _M, _bound, wide_bin) in self._rhash.items():
+            _kind, q, off_bits = self.gdesc2[gi]
+            pos = off_bits + int(base) % q + labels
+            verdict = ((tab[pos >> 5] >> (pos & 31).astype(np.uint32))
+                       & 1).astype(np.uint8)
+            if not wide_bin:
+                verdict = np.packbits(verdict, bitorder="little")
+            raw[b0 + off:b0 + off + verdict.size] = verdict
+        return tab
 
     def round_packs(self, g0, g1):
         """[(group indices, M)]: round groups g0..g1-1 cut into PACKS of up
@@ -5095,6 +5373,8 @@ extern "C" __global__ void nebuild(
                 "cand_per_launch": int(self.cand_per_launch),
                 "lit": self.lit, "k2": self.k2, "groups": self.groups,
                 "groups2": self.groups2, "rounds2": len(self.rounds2),
+                "round_hash": len(self._rhash),
+                "round_hash_bytes": int(self._rhash_bytes),
                 "q1cap": self.q1cap, "q2cap": self.q2cap, "qcaps": self.qcaps,
                 "bounds2": self.bounds2, "q3cap": self.q3cap,
                 "rounds": self.rounds, "round_lpi": self.round_lpi,
@@ -5118,6 +5398,8 @@ extern "C" __global__ void nebuild(
         the Fermat stage on, its launch constant and its kernels."""
         if self._fin:
             self._prp_kernels(base)
+        if self._rhash:
+            self.d_g2bits.set(self.round_hash_table(base))
         j = int(base) // self.Wp
         if j < (1 << 64):
             bmod = (self._wmod * (np.uint64(j) % self._qs)) % self._qs
@@ -5192,6 +5474,11 @@ extern "C" __global__ void nebuild(
         """A k for the heartbeat inside a segment: progress, not coverage."""
         return int(jn * self.W + self.seg_periods * self.W * un
                    // max(self.launches_per_segment, 1))
+
+    def class_of(self, u):
+        """(class index, launch inside it) of a work cursor: one class here
+        (ClassEngine splits its cursor across several)."""
+        return 0, int(u)
 
     def sweep(self, j0, j1, u_from=0, k_min=None):
         """Yield (j_next, u_next, survivors) after every kernel launch.
@@ -5360,42 +5647,265 @@ extern "C" __global__ void nebuild(
 
 # ---------------------------------------------------------- the campaign
 
-def campaign_plan(n, fam, unit):
-    """(p1, p2, p3, q2, pb): the configuration the campaign runs at filter n
-    of family F in the class of `unit` -- `plan`, by name, so the launcher
-    and the gates ask one question."""
-    return plan(int(n), family(fam), int(unit))
+class ClassEngine:
+    """The campaign engine of a filter whose unit holds a SPLIT prime -- one
+    that keeps several classes (SPLIT_PLANS): one GpuEngine per class, every
+    one on the same wheel, swept class after class inside each window,
+    behind the interface the launcher reads from a single engine.
+
+    THE COVERAGE UNIT IS THE WINDOW OF EVERY CLASS.  A window [j*W, (j+pv)*W)
+    is swept only when each class has swept it, so the resumable cursor
+    (j, u) counts launches ACROSS the classes in order: u = c*L + u_c for
+    class c at its launch u_c (L the launches one class spends on a window),
+    u == c*L the moment class c - 1 closed the window and class c has not
+    started, and u == 0 the whole window closed -- the coverage claim, which
+    the launcher reads exactly as it reads a single engine's.  The classes'
+    survivors reach the launcher in class order, not numerical order, which
+    is what a window's survivors already were (a launch's candidates are
+    not in order either): the launcher holds them and settles the least at
+    the window's end.  Nothing here is arithmetic: each class engine is a
+    complete GpuEngine on its residue, pinned to the CPU engine's dense
+    line of that class (G9), and the union of the classes to the one-class
+    engine's stream (G24).
+    """
+
+    def __init__(self, n, fam, classes, unit, **kw):
+        self.classes = tuple(int(r) for r in classes)
+        if len(self.classes) < 2 or len(set(self.classes)) != len(self.classes):
+            raise ValueError(f"a ClassEngine needs two or more distinct "
+                             f"classes: {self.classes}")
+        self.engines = [GpuEngine(n, fam, unit=unit, r0=r, **kw)
+                        for r in self.classes]
+        e0 = self.engines[0]
+
+        def geom(e):
+            return (e.W, e.Wp, e.seg_periods, e.launches_per_segment, e.pv,
+                    e.pb, e.q2, e.R, e.tchunk, e.nu, e.prp, e.lit, e.k2)
+        for e in self.engines[1:]:
+            if geom(e) != geom(e0):
+                raise ValueError("the classes' engines differ in geometry: "
+                                 "the cursor would mean different things "
+                                 "in different classes")
+        for name in ("n", "fam", "unit", "W", "Wp", "W1", "W2", "R1", "R2",
+                     "R3", "q2", "pb", "pv", "nw", "wide", "seg_periods",
+                     "per_launch", "p1", "p2", "p3", "prp", "prp_forms",
+                     "nforms", "lit", "k2", "tchunk", "nu", "cp", "wheel_set",
+                     "primes", "cand_per_launch"):
+            setattr(self, name, getattr(e0, name))
+        self.per_class = int(e0.launches_per_segment)
+        self.launches_per_segment = len(self.classes) * self.per_class
+        self.R = len(self.classes) * int(e0.R)     # candidates a period, all classes
+
+    def density(self):
+        return self.R / float(self.W)
+
+    def config(self):
+        c = dict(self.engines[0].config())
+        c["classes"] = list(self.classes)
+        c["R"] = int(self.R)
+        c["launches_per_segment"] = int(self.launches_per_segment)
+        return c
+
+    def bytes_held(self):
+        return sum(e.bytes_held() for e in self.engines)
+
+    def j_of(self, k):
+        return self.engines[0].j_of(k)
+
+    def progress_k(self, jn, un):
+        return int(jn * self.W + self.seg_periods * self.W * un
+                   // max(self.launches_per_segment, 1))
+
+    def class_of(self, u):
+        """(class index, launch inside it) of a work cursor u; (0, 0) for a
+        closed window."""
+        return divmod(int(u), self.per_class) if u else (0, 0)
+
+    def sweep(self, j0, j1, u_from=0, k_min=None):
+        """Yield (j_next, u_next, survivors) after every launch of every
+        class, with the cursor semantics of GpuEngine.sweep (the class
+        docstring): u_next == 0 means every class closed the window."""
+        j0, j1, u_from = int(j0), int(j1), int(u_from)
+        for e in self.engines:
+            e._check_window(j0, j1, k_min)
+        return self._sweep(j0, j1, u_from, k_min)
+
+    def _sweep(self, j0, j1, u_from, k_min):
+        C, L = len(self.classes), self.per_class
+        jg = j0
+        while jg < j1:
+            nper = min(self.seg_periods, j1 - jg)
+            c0, uc = divmod(u_from, L) if u_from else (0, 0)
+            if c0 >= C:
+                raise ValueError(f"work cursor {u_from} is past the window's "
+                                 f"{C * L} launches")
+            for c in range(c0, C):
+                it = self.engines[c].sweep(jg, jg + nper,
+                                           u_from=uc if c == c0 else 0,
+                                           k_min=k_min)
+                for _jn, un, surv in it:
+                    if un:
+                        yield jg, c * L + un, surv
+                    elif c + 1 < C:
+                        yield jg, (c + 1) * L, surv
+                    else:
+                        yield jg + nper, 0, surv
+            u_from = 0
+            jg += nper
+
+    def survivors_j(self, j0, j1, k_min=None):
+        out = []
+        for _, _, surv in self.sweep(j0, j1, k_min=k_min):
+            out.extend(surv)
+        return sorted(out)
+
+    def survivors_k(self, k_lo, k_hi):
+        k_lo, k_hi = int(k_lo), int(k_hi)
+        j0, j1 = k_lo // self.W, (k_hi - 1) // self.W + 1
+        k_min = k_lo if j0 * self.W <= k_floor(self.q2, self.n, self.fam) else None
+        return [k for k in self.survivors_j(j0, j1, k_min=k_min)
+                if k_lo <= k < k_hi]
 
 
-def campaign_engine(n, fam, unit=None, prp=0):
+# THE SPLIT PLANS (planner p2; OPTIMIZATION_LOG.md rounds 2 and 3,
+# 2026-10-27).  A prime that keeps only a FEW classes at a filter is nearly
+# forced, and it can leave the wheel for the unit the way a forced prime
+# does -- provided the campaign sweeps EVERY class it keeps, one line each
+# (OPTIMIZATION.md 2.15); the period then has room for the next prime up.
+# At n = 10 of both families 23 keeps 3 of its 23 classes, so with 23 in the
+# unit (13,123,110 = 570,570 * 23; the classes X == 0, 5,705,700, 7,417,410
+# and m == 3,708,705, 6,561,555, 9,414,405) the eleven primes 17, 29, 31,
+# 37, 41, 43, 47, 53, 59, 61, 67 fit under 2^63, where 23 and 67 together
+# did not (round 1): 1.4255x fewer candidates per unit of line, MEASURED
+# 1.29x on the line at 224 periods on both families (the per-candidate cost
+# 0.87-0.89 of the forced-class plan's; 256 periods 1.24x, 128 periods
+# 1.06x), paired and interleaved with the A/A at 1.00, every class's stream
+# pinned to the CPU engine's dense line of that class (G9) and the union of
+# the classes to the one-class engine's (G24).  The price is the coverage
+# unit, a window of EVERY class: 224 x 7.86e24 = 1.76e27 of the term, 59x
+# the forced-class plan's, so a find is confirmed about a day after it is
+# passed (24 h expected) -- against 108 h saved to A069179's a(10) median
+# (228 h on the mean search) and 27 h (59 h) on A066081's: taken at both
+# under CLAUDE.md 5j as amended that day (net time).  The split is the one
+# the planner's own `_split_levels` makes of the eleven primes under the
+# second budget (R1_MAX_BIG; no split under R1_MAX exists): 4,347,189 x
+# 5,481 x 49,491 residues, the x0 table 313 MB a class.
+#   (family, n): (the split primes, (level 1, level 2, level 3), pb)
+# The unit is the forced unit times the split primes, the classes are
+# `split_classes` of it, and the depth is planned for the wheel at that unit
+# (8192 here).  At n = 11, 23 is forced and `plan` takes the wheel to 67 by
+# itself.
+#
+# A049500 n = 21 (planner p3, OPTIMIZATION_LOG.md round 9, 2026-11-27).  5
+# keeps 2 of its 5 classes there (p == 2, 3 mod 5, since 4^k == -1, 1 mod 5
+# alternate; with the forced unit 6, p == 7, 13 mod 30), so with 5 in the
+# unit the wheel has room for 67, which
+# keeps 45 of 67: 1.489x fewer candidates per unit of line.  The planner's
+# own `_split_levels` under the second budget splits the twelve primes as
+# (7, 11, 13, 23, 29, 37, 47), (17, 19, 53), (59, 61, 67): 6,237,000 x
+# 3,348 x 64,935 residues, W' = 4.79e18, W = 1.44e20.  MEASURED, paired and
+# interleaved against the planned wheel to 61 in the class 1 (mod 6) at the
+# filter's floor, the A/A at 1.000: 128 periods 1.126, 160 1.220, 192
+# 1.235, 224 1.335 / 1.340, 256 1.315 (the CREL table had priced 160 the
+# best: it is not evidence).  7 into the unit instead (three classes) and 5
+# and 7 both (six) read 1.004 and 1.008 against the 5-split in a direct
+# head-to-head: the density is the same, so the split with the fewest
+# classes is taken.  The coverage unit, 224 periods of every class, is
+# 3.22e22 of p (22% of the median search, 59x the plan's): an expected
+# 12.8 h of over-sweep against 100.4 h saved on the mean search and 39.1 h
+# to the median -- net +87.6 h / +26.3 h (CLAUDE.md 5j; with the window cap
+# 8.5 h of over-sweep).  The same lever was priced and declined at the other
+# day-long filters (A341217 k = 10: no wheel with a new prime admits a level
+# split once 23 or 5 leaves it, and the same-density splits read 0.936-0.986;
+# A124116 n = 21 23 out for 53 and A354456 n = 21 13 and 23 out for 67: the
+# windows are 1-5 medians long at the widths that hold the rate, and the
+# narrow widths lose it -- OPTIMIZATION_LOG.md round 9).
+SPLIT_PLANS = {
+    (FA, 10): ((23,), ((29, 37, 41, 53, 61), (17, 31, 43), (47, 59, 67)), 224),
+    (FB, 10): ((23,), ((29, 37, 41, 53, 61), (17, 31, 43), (47, 59, 67)), 224),
+    ("A049500", 21): ((5,), ((7, 11, 13, 23, 29, 37, 47), (17, 19, 53),
+                             (59, 61, 67)), 224),
+}
+
+
+def campaign_plan(n, fam):
+    """(unit, classes, p1, p2, p3, q2, pb): the configuration the campaign
+    runs at filter n of family F -- the forced unit's single class on the
+    wheel `plan` chooses, or a SPLIT plan's unit, its classes (every one of
+    them) and its measured wheel and width.  The launcher and the gates ask
+    this one question (launch.plan_for names it)."""
+    n, fam = int(n), family(fam)
+    unit = forced_unit(n, fam)
+    key = (fam, n)
+    if key in SPLIT_PLANS:
+        split, (l1, l2, l3), pb = SPLIT_PLANS[key]
+        for q in split:
+            if unit % q == 0:
+                raise ValueError(f"SPLIT_PLANS[{key}] splits {q}, which is "
+                                 f"forced there")
+            unit *= q
+        qs = tuple(l1) + tuple(l2) + tuple(l3)
+        if len(set(qs)) != len(qs) or any(unit % q == 0 for q in qs):
+            raise ValueError(f"SPLIT_PLANS[{key}] repeats a prime or holds "
+                             f"a prime of the unit {unit}")
+        classes = tuple(split_classes(n, fam, unit))
+        if len(classes) < 2:
+            raise ValueError(f"SPLIT_PLANS[{key}]: the unit {unit} keeps one "
+                             f"class there; that is a forced unit, not a split")
+        return (unit, classes, tuple(l1), tuple(l2), tuple(l3),
+                plan_q2(n, fam, unit, _wheel_primes(l1, l2, l3)), int(pb))
+    p1, p2, p3, q2, pb = plan(n, fam, unit)
+    return unit, (unit_residue(n, fam, unit),), p1, p2, p3, q2, pb
+
+
+def campaign_engine(n, fam, prp=0, single=False):
     """The engine the campaign builds at filter n: the planned wheel, depth
-    and window at the forced unit, the planned window as the segment."""
+    and window in the plan's unit, the planned window as the segment -- a
+    GpuEngine in the forced class, or a ClassEngine over every class of a
+    split plan.  `single` takes a split plan's FIRST class alone, as a
+    GpuEngine, for the gates that read one kernel's occupancy or stream."""
     fam = family(fam)
-    unit = forced_unit(int(n), fam) if unit is None else int(unit)
-    p1, p2, p3, q2, pb = campaign_plan(n, fam, unit)
-    return GpuEngine(int(n), fam, p1=p1, p2=p2, p3=p3, q2=q2, unit=unit,
-                     pb=pb, seg_cap=pb, prp=prp)
+    unit, classes, p1, p2, p3, q2, pb = campaign_plan(n, fam)
+    kw = dict(p1=p1, p2=p2, p3=p3, q2=q2, pb=pb, seg_cap=pb, prp=prp)
+    if len(classes) == 1:
+        return GpuEngine(int(n), fam, unit=unit, **kw)
+    if single:
+        return GpuEngine(int(n), fam, unit=unit, r0=classes[0], **kw)
+    return ClassEngine(int(n), fam, classes, unit=unit, **kw)
 
 
 # ---------------------------------------------------------------- gates
 
 # The openings the gates compile and price: each family's open index and
-# every filter up to LAST_OPENING, the filter both campaigns promote
-# themselves into after a(10) (A069179 opens at n = 7, A066081 at n = 9; the
-# day-long filter of both is n = 10 and n = 11 is years).
-LAST_OPENING = 11
+# every filter up to its LAST_OPENING, the filter its campaign promotes
+# itself into after the day-long one (A069179 opens at n = 7 and A066081 at
+# n = 9, the day-long filter of both n = 10 and n = 11 years; A341217 opens
+# at k = 7, its day-long filter k = 10 (a 38-day median at 1.9e21 p(1)/s,
+# measured 2026-11-27) and k = 11 years; A049500, A124116 and A354456 open
+# at n = 16, 17 and 15, their day-long filter is n = 21 (medians 7.1, 4.5
+# and about 5 days) and n = 22 is months).
+LAST_OPENING = {FA: 11, FB: 11, "A341217": 11, "A049500": 22,
+                "A124116": 22, "A354456": 22}
 # ... and the filters the rediscovery drills run: the launcher's drill
-# campaigns open at DRILL_N (a(5) of A069179, a(7) of A066081) and promote
-# once, so they run these filters (launch.DRILL_N; G18 compiles them).
-DRILL_FILTERS = {FA: (5, 6), FB: (7, 8)}
+# campaigns open at DRILL_N and promote once, so they run these filters
+# (launch.DRILL_N; G18 compiles them).
+DRILL_FILTERS = {FA: (5, 6), FB: (7, 8), "A341217": (4, 5),
+                 "A049500": (9, 10), "A124116": (10, 11),
+                 "A354456": (9, 10)}
 
 
 def openings(fam):
     """The (family, index) pairs a campaign can open at or promote into:
-    the frontier + 1 through LAST_OPENING."""
+    the frontier + 1 through the family's LAST_OPENING."""
     fam = family(fam)
     n0 = frontier(fam) + 1
-    return [(fam, n) for n in range(n0, LAST_OPENING + 1)]
+    return [(fam, n) for n in range(n0, LAST_OPENING[fam] + 1)]
+
+
+def _last_openings():
+    """Each family's openings, for a line a person reads."""
+    return ", ".join(f"{f} {frontier(f) + 1}-{LAST_OPENING[f]}"
+                     for f in FAMILIES)
 
 
 def _above(fam, n, x):
@@ -5516,12 +6026,16 @@ def g8_wheel_partitions_the_period():
     # open at or promote into (every filter exists: the constants are known).
     for fam in FAMILIES:
         for f_, n in openings(fam):
-            unit = forced_unit(n, f_)
-            for lv in campaign_plan(n, f_, unit)[:3]:
+            unit, classes, *levels = campaign_plan(n, f_)[:5]
+            for lv in levels:
                 if lv:
-                    cases.append((f_, n, lv, 1, unit))
-    for fam, n, p1, lo, unit in cases:
-        W, res = wheel(n, fam, p1, lo=lo, unit=unit)
+                    # a split plan's levels in EVERY class of its unit
+                    for r0 in (classes if len(classes) > 1 else (None,)):
+                        cases.append((f_, n, lv, 1, unit, r0))
+    for case in cases:
+        fam, n, p1, lo, unit = case[:5]
+        r0 = case[5] if len(case) > 5 else None
+        W, res = wheel(n, fam, p1, lo=lo, unit=unit, r0=r0)
         qs = ([q for q in p1 if unit % q] if not isinstance(p1, int)
               else [q for q in primerange(lo + 1, p1 + 1) if unit % q])
         want = 1
@@ -5530,19 +6044,28 @@ def g8_wheel_partitions_the_period():
         if res.size != want:
             return False, (f"G8 FAIL: {fam} n={n} ({lo},{p1}] unit {unit}: "
                            f"{res.size} residues, formula says {want}")
-        if len(set(res.tolist())) != res.size:
-            return False, f"G8 FAIL: {fam} n={n} ({lo},{p1}]: duplicate residues"
+        # STRICTLY INCREASING, which is duplicate-free and also the sorted
+        # order the tables are built in (`wheel` sorts): a vector compare
+        # where a Python set of the residues was 9 s of the battery at the
+        # day-long filters' millions of first-level residues (round 9)
+        if res.size > 1 and not bool(np.all(res[1:] > res[:-1])):
+            return False, (f"G8 FAIL: {fam} n={n} ({lo},{p1}]: duplicate (or "
+                           f"unsorted) residues")
         for q in qs:
-            bad = set(killed_residues(q, n, fam, unit))
-            if np.isin(res % q, np.array(sorted(bad), dtype=np.int64)).any():
-                return False, (f"G8 FAIL: {fam} n={n} ({lo},{p1}] unit {unit}: "
-                               f"a kept residue is killed by q={q}")
+            kill = np.zeros(q, dtype=bool)
+            kill[np.array(sorted(killed_residues(q, n, fam, unit, r0)),
+                          dtype=np.int64)] = True
+            if kill[res % q].any():
+                return False, (f"G8 FAIL: {fam} n={n} ({lo},{p1}] unit {unit} "
+                               f"class {r0}: a kept residue is killed by q={q}")
     return True, (f"G8 ok: the wheel is exactly prod(q - w(q,S)) residues, "
                   f"duplicate-free, none of them killed by a wheel prime, on "
                   f"{len(cases)} (family, n, level, unit) cases: x-space "
                   f"levels for both families, and the PLANNED production "
                   f"levels at every filter from each family's open index to "
-                  f"n = {LAST_OPENING}, each in its forced class -- the level "
+                  f"its last opening ({_last_openings()}), each in its "
+                  f"forced class and, at a "
+                  f"split plan, in every class of its unit -- the level "
                   f"split is re-derived per filter, never carried")
 
 
@@ -5620,14 +6143,60 @@ def g9_gpu_matches_cpu():
         (FA, 2, 13, None, None, 1024, 10 ** 12, 2 * 10 ** 7, 1, None, False),
         (FA, 7, 19, 29, None, 1024, 10 ** 13, 2 * 10 ** 7 * U7, U7, True, False),
         (FB, 5, 13, 19, None, 1024, 10 ** 14, 2 * 10 ** 7 * 2310, 2310, None, False),
+        # EXPLICIT CLASSES of a unit holding a SPLIT prime (SPLIT_PLANS): 23
+        # keeps three classes at n = 10, each a line of its own with the
+        # kills carried through ITS residue, against the CPU engine's dense
+        # t line of that class (the union of the three is G24's)
+        (FA, 10, [29, 37, 41], [17, 31], [67], 256, 10 ** 24, 2 * 10 ** 7 * U11,
+         U11, None, None, 5705700),
+        (FA, 10, [29, 37, 41], [17, 31], [67], 256, 10 ** 24, 2 * 10 ** 7 * U11,
+         U11, None, None, 7417410),
+        (FB, 10, [29, 37, 41], [17, 31], [67], 256, 10 ** 24, 2 * 10 ** 7 * U11,
+         U11, None, None, 3708705),
+        (FB, 10, [29, 37, 41], [17, 31], [67], 256, 10 ** 24, 2 * 10 ** 7 * U11,
+         U11, None, None, 9414405),
+        # ... and 5, which keeps two classes at n = 21 of A049500 (p == 7, 13
+        # mod 30, planner p3): each class against the CPU engine's dense t
+        # line of that class, on a short wheel with 67 (178 and 190
+        # survivors at depth 128)
+        ("A049500", 21, [7, 11, 13], [17, 19], [67], 128, 10 ** 22,
+         2 * 10 ** 7 * 30, 30, None, None, 7),
+        ("A049500", 21, [7, 11, 13], [17, 19], [67], 128, 10 ** 22,
+         2 * 10 ** 7 * 30, 30, None, None, 13),
+        # THE OTHER BASES (2026-11-27): A341217's multipliers 5^(j-1) in x
+        # space and in its classes (p(1) == 461 mod 462 at k = 7, 149,225
+        # mod 149,226 at k = 10, past 2^64), A049500's form p itself (b = 0)
+        # in x space and in its class 1 mod 6, A124116's shifts 10^k (past
+        # 2^32 from n = 10; past 2^64 at n = 21) and A354456's -5^i -- and
+        # the first period clipped at those two families' own engine floors
+        # (a(n) + 10 and k - 5^n passing the depth)
+        ("A341217", 3, 13, None, None, 32, 2 * 10 ** 9, 2 * 10 ** 7, 1),
+        ("A341217", 7, [13, 17, 19], [23, 29], None, 64, 10 ** 15,
+         2 * 10 ** 7 * 462, 462),
+        ("A341217", 10, [13, 23], [29], None, 64, 10 ** 25,
+         2 * 10 ** 7 * 149226, 149226),
+        ("A049500", 4, 13, None, None, 32, 2 * 10 ** 9, 2 * 10 ** 7, 1),
+        ("A049500", 8, [5, 7, 11, 13], [17, 19], None, 64, 10 ** 15,
+         2 * 10 ** 7 * 6, 6),
+        ("A124116", 3, 13, 19, None, 32, 23, W19 - 23, 1),
+        ("A124116", 17, [3, 5, 11, 13], [19, 23], None, 64, 10 ** 18,
+         2 * 10 ** 7 * 238, 238),
+        ("A124116", 21, [3, 5, 11], [13, 23], None, 64, 10 ** 25,
+         2 * 10 ** 7 * 4522, 4522),
+        ("A354456", 4, 13, 19, None, 32, 658, W19 - 658, 1),
+        ("A354456", 15, [5, 11, 13], [17, 19], None, 64, 10 ** 14,
+         2 * 10 ** 7 * 42, 42),
     )
-    total, big, plain, cls = 0, [], 0, 0
+    total, big, plain, cls, split = 0, [], 0, 0, 0
     for case in cases:
         fam, n, p1, p2, p3, q2, k_lo, span, unit = case[:9]
         wide = case[9] if len(case) > 9 else None
         lds = case[10] if len(case) > 10 else None
+        r0 = case[11] if len(case) > 11 else None
         eng = GpuEngine(n, fam, p1=p1, p2=p2, p3=p3, q2=q2, unit=unit,
-                        wide=wide, lds64=lds)
+                        wide=wide, lds64=lds, r0=r0)
+        if r0 is not None:
+            split += 1
         if lds is False:
             if eng.lds64 or eng.walign != max(1, WINDOW_ALIGN) or eng.lit < 16:
                 return False, (f"G9 FAIL: the plain-table case came up "
@@ -5644,12 +6213,12 @@ def g9_gpu_matches_cpu():
         except RuntimeError as e:
             return False, (f"G9 FAIL: {fam} n={n} p1={p1} p2={p2} p3={p3} "
                            f"q2={q2} unit={unit} at k~{k_lo:.3g}: {e}")
-        cpu = CpuEngine(n, fam, q2=q2, unit=unit)
+        cpu = CpuEngine(n, fam, q2=q2, unit=unit, r0=r0)
         want = [k for c in cpu.survivors(k_lo, k_lo + span) for k in c]
         if got != want:
             gs, ws = set(got), set(want)
             return False, (f"G9 FAIL: {fam} n={n} p1={p1} p2={p2} p3={p3} "
-                           f"q2={q2} unit={unit} at k~{k_lo:.3g}: GPU "
+                           f"q2={q2} unit={unit} r0={r0} at k~{k_lo:.3g}: GPU "
                            f"{len(got)} vs CPU {len(want)}, diff "
                            f"{sorted(gs ^ ws)[:4]}")
         if not got:
@@ -5667,18 +6236,23 @@ def g9_gpu_matches_cpu():
                        "the second budget is unpinned")
     if plain < 3:
         return False, "G9 FAIL: the plain window table was not exercised"
+    if split < 6:
+        return False, "G9 FAIL: the explicit classes of a split unit were not exercised"
     return True, (f"G9 ok: GPU stream == CPU stream on {len(cases)} populated "
                   f"windows ({total} survivors; {plain} on the PLAIN window "
                   f"table read {WINDOW_ALIGN} words at a time, the "
                   f"campaigns' layout; {cls} in CLASS space against the CPU "
-                  f"engine's dense t line, units 30 to 13,123,110) -- one-, "
+                  f"engine's dense t line, units 30 to 13,123,110, {split} of "
+                  f"them EXPLICIT classes of the split units 13,123,110 at "
+                  f"n = 10 and 30 at A049500 n = 21) -- one-, "
                   f"two- and three-level wheels, SUBSET wheels that decline "
-                  f"a prime to the sieve, both families, filters n = 2 to 11, "
-                  f"heights 34 -> {ceil:.3g} with windows past 2^64, past the "
+                  f"a prime to the sieve, every family, filters n = 2 to 21, "
+                  f"heights 23 -> {ceil:.3g} with windows past 2^64, past the "
                   f"deterministic bound and hard against the ceiling, the "
-                  f"first period clipped at the engine floor on both families "
-                  f"(X - 1 and m - 2^n passing the depth), and first levels "
-                  f"past R1_MAX (the second budget): {'; '.join(big)}")
+                  f"first period clipped at the engine floor on four families "
+                  f"(X - 1, m - 2^n, a(n) + 10 and k - 5^n passing the "
+                  f"depth), and first levels past R1_MAX (the second "
+                  f"budget): {'; '.join(big)}")
 
 
 def g13_production_wheel_constants():
@@ -5701,18 +6275,23 @@ def g13_production_wheel_constants():
     # so the gate is not merely re-checking the planner's own arithmetic
     for fam in FAMILIES:
         for f_, n in openings(fam):
-            unit = forced_unit(n, f_)
-            p1, p2, p3 = campaign_plan(n, f_, unit)[:3]
-            cases.append((f_, n, p1, p2, p3, unit))
-            cases.append((f_, n, 19, 31, 43, unit))
-    for fam, n, p1, p2, p3, unit in cases:
-        W1, r1 = wheel(n, fam, p1, unit=unit)
+            unit, classes, p1, p2, p3, _q2, _pb = campaign_plan(n, f_)
+            # a split plan's EVERY class (its unit holds a prime that keeps
+            # several); a forced unit through the strict guard (r0 None)
+            for r0 in (classes if len(classes) > 1 else (None,)):
+                cases.append((f_, n, p1, p2, p3, unit, r0))
+            cases.append((f_, n, 19, 31, 43, unit,
+                          classes[0] if len(classes) > 1 else None))
+    for case in cases:
+        fam, n, p1, p2, p3, unit = case[:6]
+        r0c = case[6] if len(case) > 6 else None
+        W1, r1 = wheel(n, fam, p1, unit=unit, r0=r0c)
         if p2:
-            W2a, r2 = wheel(n, fam, p2, lo=p1, unit=unit)
+            W2a, r2 = wheel(n, fam, p2, lo=p1, unit=unit, r0=r0c)
         else:
             W2a, r2 = 1, np.zeros(1, dtype=np.int64)
         if p3:
-            W2b, r3 = wheel(n, fam, p3, lo=p2 or p1, unit=unit)
+            W2b, r3 = wheel(n, fam, p3, lo=p2 or p1, unit=unit, r0=r0c)
             EA = W2b * pow(W2b % W2a, -1, W2a) if W2a > 1 else 0
             EB = W2a * pow(W2a % W2b, -1, W2b)
         else:
@@ -5740,7 +6319,7 @@ def g13_production_wheel_constants():
         for q in forced_primes(fam, n, upto=top + 1):
             if q in qs or unit % q == 0:
                 forced *= q
-        r0 = unit_residue(n, fam, unit)
+        r0 = unit_residue(n, fam, unit) if r0c is None else int(r0c)
         fclass = unit_residue(n, fam, forced)
         ts = rng.integers(0, r1.size, 3000)
         ss = rng.integers(0, r2.size, 3000)
@@ -5769,8 +6348,10 @@ def g13_production_wheel_constants():
                   f"two CRT lifts) are exact at {len(cases)} configurations: "
                   f"x-space (23,37,47] at two filters of each family, and the "
                   f"PLANNED production wheel plus a prefix alternative at "
-                  f"every filter from each family's open index to n = "
-                  f"{LAST_OPENING}, in its forced class; 3000 sampled "
+                  f"every filter from each family's open index to its last "
+                  f"opening ({_last_openings()}), in its forced class -- and "
+                  f"in EVERY "
+                  f"class of a split plan (n = 10: three); 3000 sampled "
                   f"CRT residues per configuration recombine to all three "
                   f"levels, survive every wheel prime IN X SPACE (x = unit*t) "
                   f"and lie in the class every forced prime pins x to; W1, W2 "
@@ -6379,10 +6960,13 @@ def g18_every_opening_compiles_to_occupancy():
     """
     import cupy as cp
     rows = []
-    drills = [(f, n) for f in (FA, FB) for n in DRILL_FILTERS[f]]
-    for fam, n in drills + openings(FA) + openings(FB):
-        unit = forced_unit(n, fam)
-        eng = campaign_engine(n, fam, unit=unit)
+    drills = [(f, n) for f in FAMILIES for n in DRILL_FILTERS[f]]
+    for fam, n in drills + [o for f in FAMILIES for o in openings(f)]:
+        # one class of a split plan is every class's kernel: the same
+        # source and tables of the same shape (ClassEngine checks the
+        # geometry of the rest)
+        eng = campaign_engine(n, fam, single=True)
+        unit, classes = campaign_plan(n, fam)[:2]
         c = eng.config()
         if (fam, n) not in drills and c["blocks_per_sm"] < OCC_MIN_BLOCKS4:
             return False, (f"G18 FAIL: {fam} n={n} unit {unit} "
@@ -6410,6 +6994,17 @@ def g18_every_opening_compiles_to_occupancy():
             return False, (f"G18 FAIL: {fam} n={n}: the planner prices "
                            f"a window of {want} primes and the engine "
                            f"builds {eng.lit}")
+        if (fam, n) not in drills:
+            # the record (was G20's loop): wide exactly when no u64 window
+            # admits the planned period
+            q2_, pb_ = campaign_plan(n, fam)[5:7]
+            fits = ((1 << 64) - q2_) // eng.Wp - 1
+            needs = fits < pb_ and fits < WIDE_MIN_PV
+            if eng.wide != needs or eng.seg_periods != (pb_ if needs else min(pb_, fits)):
+                return False, (f"G18 FAIL: {fam} n = {n}: the planned wheel at "
+                               f"{pb_} periods (W' = {eng.Wp:.4g}) came up "
+                               f"{'wide' if eng.wide else 'narrow'} with "
+                               f"{eng.seg_periods}-period segments")
         kindn = (" (drill)" if (fam, n) in drills
                  else " (open)" if n == frontier(fam) + 1
                  else " (promotion)")
@@ -6418,12 +7013,17 @@ def g18_every_opening_compiles_to_occupancy():
                     f"{c['smem_bytes'] >> 10} KB, "
                     f"{c['blocks_per_sm']} blocks/SM, "
                     f"{len(c['groups'])} window groups, "
-                    f"unit {unit}, wheel ({eng.p1},{eng.p2},{eng.p3}), "
+                    f"unit {unit}"
+                    + (f" ({len(classes)} classes)" if len(classes) > 1 else "")
+                    + f", wheel ({eng.p1},{eng.p2},{eng.p3}), "
                     f"q2 {eng.q2}, pb {eng.pb}, "
                     f"{'wide' if eng.wide else 'narrow'}")
     return True, (f"G18 ok: every filter from each family's open index to "
-                  f"n = {LAST_OPENING} -- PLANNED the way the campaign plans "
-                  f"them -- compiles to >= {OCC_MIN_BLOCKS4} blocks per SM, "
+                  f"its last opening ({_last_openings()}) -- PLANNED the way "
+                  f"the campaign plans "
+                  f"them -- takes the wide record exactly when no u64 window "
+                  f"admits its period and compiles to >= {OCC_MIN_BLOCKS4} "
+                  f"blocks per SM, "
                   f"and they and the drill filters below compile with no "
                   f"spills, the carveout pinned at {CARVEOUT_PCT}% and the "
                   f"window tables under {PAT_BYTES_SHARED >> 10} KB: "
@@ -6553,9 +7153,9 @@ def g19_reduction_bound_is_the_word():
 
 
 def g20_wide_wheel_matches_narrow_wheel():
-    """A NON-CONTIGUOUS level split, on both records, == the CPU engine; and
-    the planned wheel at every opening comes up wide exactly when no u64
-    window admits its period."""
+    """A NON-CONTIGUOUS level split, on both records, == the CPU engine.
+    (That the planned wheel at every opening comes up wide exactly when no
+    u64 window admits its period is checked in G18, on its engines.)"""
     n, fam, unit = 5, FA, 2310
     NC = ([13, 23, 37], [17, 29], [19])          # a subset first level
     x_lo, span = 10 ** 15, 3 * 10 ** 7
@@ -6625,21 +7225,11 @@ def g20_wide_wheel_matches_narrow_wheel():
         ROUND_FOLD = keep_fold
     if len(kinds) != 5:
         return False, f"G20 FAIL: the round drill built {sorted(kinds)}"
-    rows = []
-    for f in FAMILIES:
-        for f_, m in openings(f):
-            u = forced_unit(m, f_)
-            *lv, q2, pb = campaign_plan(m, f_, u)
-            e = campaign_engine(m, f_, unit=u)
-            fits = ((1 << 64) - q2) // e.Wp - 1
-            needs = fits < pb and fits < WIDE_MIN_PV
-            if e.wide != needs or e.seg_periods != (pb if needs else min(pb, fits)):
-                return False, (f"G20 FAIL: {f_} n = {m}: the planned wheel {lv} at "
-                               f"{pb} periods (W' = {e.Wp:.4g}) came up "
-                               f"{'wide' if e.wide else 'narrow'} with "
-                               f"{e.seg_periods}-period segments")
-            rows.append(f"{f_} n={m} wheel to {max(_wheel_primes(*lv))} "
-                        f"x{pb}: {'wide' if e.wide else 'narrow'}")
+    # THE RECORD AT EVERY OPENING (the planned wheel takes the wide record
+    # exactly when no u64 window admits its period) is checked in G18's
+    # loop, on the engines G18 builds anyway (_record_ok): with the other
+    # bases the openings are 44, and building each twice was 30 s of the
+    # battery (2026-11-27)
     return True, (f"G20 ok: the non-contiguous split {NC} in the class "
                   f"0 (mod 2310), A069179 n = 5, "
                   f"returns the CPU engine's {len(want)} survivors over "
@@ -6648,9 +7238,8 @@ def g20_wide_wheel_matches_narrow_wheel():
                   f"{len(want2)} at q2 = 128 as Barrett rounds (narrow), as "
                   f"FOLDED Barrett rounds (wide) and as window rounds "
                   f"(wide, the A/B arm), each of the wide kinds also with "
-                  f"its queues forced full; and at every opening the planned "
-                  f"wheel takes the wide record exactly when no u64 window "
-                  f"admits its period -- " + "; ".join(rows))
+                  f"its queues forced full (the record each opening takes is "
+                  f"G18's check, on the engines it builds)")
 
 
 def g21_lazy_rounds_are_exact():
@@ -6793,8 +7382,12 @@ def g21_lazy_rounds_are_exact():
         return False, (f"G21 FAIL: lazy rounds {len(streams[True][2])} "
                        f"survivors, corrected {len(streams[False][2])}")
     global ROUND_FOLD, TAIL_LITERAL, TAIL_LITERAL_ITEMS, TAIL_FILL
+    global ROUND_HASH
     keep_fold, keep_tl = ROUND_FOLD, TAIL_LITERAL
     keep_items, keep_fill = TAIL_LITERAL_ITEMS, TAIL_FILL
+    # the folded LAZY chain is what this gate emulates and runs: its engines
+    # are built with ROUND_HASH off (G25 holds the hash to this chain)
+    keep_hash, ROUND_HASH = ROUND_HASH, False
     WIDE_SPLIT = dict(p1=[13, 23, 37], p2=[17, 29], p3=[19], q2=4096,
                       unit=2310, wide=True, lit=20)
     folded = fold_trip = 0
@@ -6812,7 +7405,8 @@ def g21_lazy_rounds_are_exact():
     finally:
         ROUND_FOLD, TAIL_LITERAL = keep_fold, keep_tl
         TAIL_LITERAL_ITEMS, TAIL_FILL = keep_items, keep_fill
-    if not (weng.fold and weng.lazy and weng.wide) or weng.rwin:
+        ROUND_HASH = keep_hash
+    if not (weng.fold and weng.lazy and weng.wide) or weng.rwin or weng._rhash:
         return False, "G21 FAIL: the wide engine did not take the folded rounds"
     wtab = weng.cp.asnumpy(weng.d_g2bits).astype(np.int64)
     wqs = weng._g2q_list()
@@ -7171,8 +7765,16 @@ def _x_top(form, bits):
 # The forms G23 exercises directly: both signs, multipliers 1 to 512 (the
 # first ten pairs of A069179) and shifts 2 to 2048 (the first eleven pairs of
 # A066081), so every value shape the campaigns form through n = 11.
+#
+# ... and the other bases' (2026-11-27): p itself (b = 0) and p + 4^15 on
+# A049500, A341217's p(1)+2, p(2) = 5*p(1)+4 and p(10)+2 = 5^9*p(1)+5^9+1,
+# A124116's a(n) + 10 and a(n) + 10^9 (the last power under 2^32: the stage
+# tests the leading six forms, never past 10^6), and A354456's k - 5 and
+# k - 5^13.
 _G23_FORMS = ((1, -1), (1, 1), (2, -1), (2, 1), (8, 1), (512, -1),
-              (1024, 1), (1, -2), (1, 4), (1, -1024), (1, 2048))
+              (1024, 1), (1, -2), (1, 4), (1, -1024), (1, 2048),
+              (1, 0), (1, 2), (5, 4), (1953125, 1953126), (1, 4 ** 15),
+              (1, 10), (1, 10 ** 9), (1, -5), (1, -(5 ** 13)))
 
 
 def g23_fermat_stage_is_exact():
@@ -7189,10 +7791,13 @@ def g23_fermat_stage_is_exact():
     from doubling_search import fermat2, fermat_lead
     rng = _random.Random(23)
     arith, limbs, planted = 0, set(), 0
-    for height in (10 ** 12, (1 << 64) + 99, 10 ** 25, 10 ** 39):
+    # 1e11 (2026-11-27; it was 1e12): the plants reach 2^60 above each
+    # height, so A354456's a(13) and a(14) join every term the old height
+    # planted, at the same limb count
+    for height in (10 ** 11, (1 << 64) + 99, 10 ** 25, 10 ** 39):
         xs = sorted({height + rng.randrange(0, 1 << 40) for _ in range(400)})
         xs = sorted({x - x % 30 + 15 for x in xs} | {x - x % 30 for x in xs})
-        plant = [x for fam in (FA, FB) for m_, x in KNOWN[fam].items()
+        plant = [x for fam in FAMILIES for m_, x in KNOWN[fam].items()
                  if height <= x < height + (1 << 60)]
         xs = sorted(set(xs) | set(plant))
         for f in _G23_FORMS:
@@ -7203,7 +7808,7 @@ def g23_fermat_stage_is_exact():
                                f"limbs): the device passes {len(got)} values, "
                                f"Python {len(want)}; first difference "
                                f"{sorted(got ^ want)[:2]}")
-            for fam in (FA, FB):
+            for fam in FAMILIES:
                 for m_, x in KNOWN[fam].items():
                     if x in xs and f in _forms(fam, m_):
                         if x not in got:
@@ -7249,7 +7854,11 @@ def g23_fermat_stage_is_exact():
             (FA, 4, 13, 23, 2048, 10 ** 18, 160, 1, 210, True),
             (FB, 5, 19, None, 128, 10 ** 13, 2000, 1, 2310, None),
             (FB, 10, 23, 31, 64, (1 << 64) + 10 ** 15, 400, 1, 570570, True),
-            (FA, 5, 19, 29, 128, 10 ** 25, 200, 2, 2310, False)):
+            (FA, 5, 19, 29, 128, 10 ** 25, 200, 2, 2310, False),
+            ("A341217", 4, 13, 23, 512, 10 ** 15, 400, 2, 42, None),
+            ("A049500", 4, 13, None, 256, 10 ** 13, 400, 2, 6, None),
+            ("A124116", 6, 13, None, 256, 10 ** 14, 400, 2, 14, None),
+            ("A354456", 6, 13, None, 256, 10 ** 14, 400, 2, 42, None)):
         # one-block launches (tchunk, nu): the stage's survivor buffer is
         # sized from a launch's analytic survivors, and the few-form filters
         # here would otherwise ask for gigabytes of it
@@ -7273,13 +7882,313 @@ def g23_fermat_stage_is_exact():
                        f"unit {unit}: {len(got)} of {len(sv)}")
     return True, (f"G23 ok: the device Fermat stage's a*x + b values == Python's "
                   f"pow(2, N-1, N) on {arith:,} values of the {len(_G23_FORMS)} "
-                  f"forms {_G23_FORMS} at 1e12, 2^64, 1e25 and 1e39 "
+                  f"forms {_G23_FORMS} at 1e11, 2^64, 1e25 and 1e39 "
                   f"({len(limbs)} limb counts, {min(limbs)}-{max(limbs)}), "
                   f"every published term present passes every form of its "
                   f"index ({planted} checks), the pseudoprimes 341, 561 and "
                   f"2047 PASS (so the host's re-reading is load-bearing) while "
                   f"15 and 4097 fail; and the stage's stream == the CPU sieve "
                   f"filtered by the CPU Fermat chain on " + "; ".join(streams))
+
+
+def g24_split_classes_partition_the_line():
+    """A SPLIT plan's classes are exactly the admissible residues of its
+    unit, and sweeping them one by one is sweeping the line.
+
+    At every (family, n) of SPLIT_PLANS: the class list equals a walk of
+    every residue of the unit through the free classes of its primes, and
+    is what campaign_plan hands the launcher; on a SHORT wheel -- the split
+    prime in the one-class engine's first level, out of the ClassEngine's,
+    so both have the period 2.04e16 -- the UNION of the classes' streams
+    equals the one-class engine's at the forced unit and the CPU engine's
+    there, with the device Fermat stage off (over 2.6e14 of the term) and on
+    (over 100 periods); every class's survivors lie in its class; and the
+    ClassEngine's (j, u) cursor across the classes loses and repeats nothing
+    at every seam -- inside a class, at a class boundary, at the last
+    launch -- against the unsplit window.
+    """
+    from doubling_search import _free
+    rows = []
+    for (fam, n), (split, _lv, _pb) in sorted(SPLIT_PLANS.items()):
+        fu = forced_unit(n, fam)
+        unit = fu
+        for q in split:
+            unit *= q
+        classes = tuple(split_classes(n, fam, unit))
+        rf = unit_residue(n, fam, fu)
+        walk = sorted(r for r in range(unit)
+                      if r % fu == rf and all((r % q) in _free(q, n, fam)
+                                              for q in split))
+        if walk != list(classes):
+            return False, (f"G24 FAIL: {fam} n={n}: split_classes gives "
+                           f"{classes}, the walk {walk}")
+        if campaign_plan(n, fam)[:2] != (unit, classes):
+            return False, f"G24 FAIL: {fam} n={n}: the campaign plan's classes differ"
+        for r in classes:
+            assert_class(n, fam, unit, r)
+        short = ((29, 37, 41), (17, 31), (67,))
+        l1_ref = tuple(split) + short[0]
+        k_lo = 10 ** 24
+        counts = []
+        for prp, periods in ((0, None), (6, 100)):
+            ref_eng = GpuEngine(n, fam, p1=l1_ref, p2=short[1], p3=short[2],
+                                q2=256, unit=fu, prp=prp)
+            span = (2 * 10 ** 7 * unit if periods is None
+                    else periods * ref_eng.W)
+            want = ref_eng.survivors_k(k_lo, k_lo + span)
+            ce = ClassEngine(n, fam, classes, unit=unit, p1=short[0],
+                             p2=short[1], p3=short[2], q2=256, prp=prp)
+            if ce.W != ref_eng.W or ce.R != ref_eng.R:
+                return False, (f"G24 FAIL: {fam} n={n}: the class engine's "
+                               f"period {ce.W} / {ce.R} residues against the "
+                               f"one-class engine's {ref_eng.W} / {ref_eng.R}")
+            got = ce.survivors_k(k_lo, k_lo + span)
+            if not got:
+                return False, f"G24 FAIL: {fam} n={n} prp={prp}: an empty window -- vacuous"
+            if got != want:
+                gs, ws = set(got), set(want)
+                return False, (f"G24 FAIL: {fam} n={n} prp={prp}: the union of "
+                               f"{len(classes)} classes has {len(got)} survivors, "
+                               f"the one-class engine {len(want)}; diff "
+                               f"{sorted(gs ^ ws)[:4]}")
+            for e in ce.engines:
+                own = e.survivors_k(k_lo, k_lo + span)
+                if any(k % unit != e.r0 for k in own):
+                    return False, (f"G24 FAIL: {fam} n={n}: a survivor outside "
+                                   f"the class {e.r0} (mod {unit})")
+            if prp == 0:
+                cpu = CpuEngine(n, fam, q2=256, unit=fu)
+                cw = [k for c in cpu.survivors(k_lo, k_lo + span) for k in c]
+                if cw != want:
+                    return False, (f"G24 FAIL: {fam} n={n}: the one-class engine "
+                                   f"{len(want)} against the CPU engine's dense "
+                                   f"line of the forced class {len(cw)}")
+            counts.append(len(got))
+            del ce, ref_eng
+        # THE CURSOR SEAMS: twelve launches a class (nu = 4 over 47 third-level
+        # residues) on a 32-period window, split at every kind of seam
+        ce = ClassEngine(n, fam, classes, unit=unit, p1=short[0], p2=short[1],
+                         p3=short[2], q2=1024, pb=32, seg_cap=32, nu=4)
+        C, L = len(ce.classes), ce.per_class
+        if L < 4 or ce.launches_per_segment != C * L:
+            return False, (f"G24 FAIL: {fam} n={n}: the seam engine spends {L} "
+                           f"launches a class, {ce.launches_per_segment} a window")
+        j0 = k_lo // ce.W + 1
+        seg = ce.seg_periods
+        whole = sorted(ce.survivors_j(j0, j0 + seg))
+        if not whole:
+            return False, f"G24 FAIL: {fam} n={n}: the seam window is empty"
+        seams = []
+        for cut in (1, L - 1, L, L + 1, 2 * L, C * L - 1):
+            part, stopped = [], 0
+            for _, un, sv in ce.sweep(j0, j0 + seg):
+                part.extend(sv)
+                stopped = un
+                if un == 0 or un >= cut:
+                    break
+            if stopped:
+                for _, _, sv in ce.sweep(j0, j0 + seg, u_from=stopped):
+                    part.extend(sv)
+            if sorted(part) != whole:
+                return False, (f"G24 FAIL: {fam} n={n}: the cursor seam at u = "
+                               f"{stopped} (class {ce.class_of(stopped)[0]}) "
+                               f"loses or repeats values: {len(part)} vs "
+                               f"{len(whole)}")
+            seams.append(stopped)
+        # the last launch of the window closes it: u == 0 exactly once, last
+        us = [un for _, un, _ in ce.sweep(j0, j0 + seg)]
+        if us.count(0) != 1 or us[-1] != 0 or len(us) != C * L \
+                or us[:-1] != list(range(1, C * L)):
+            return False, (f"G24 FAIL: {fam} n={n}: the class cursor ran "
+                           f"{us[:4]}..{us[-3:]} over {len(us)} launches")
+        del ce
+        rows.append(f"{fam} n={n}: classes {list(classes)} (mod {unit:,}), "
+                    f"{counts[0]} survivors sieved / {counts[1]} past the Fermat "
+                    f"stage, seams at u = {seams} of {C * L}")
+    return True, ("G24 ok: a split plan's classes are the walk of its unit's "
+                  "admissible residues and the campaign plan's own list; the "
+                  "union of the classes' streams on a short wheel equals the "
+                  "one-class engine's (the split prime back in its wheel, "
+                  "the same period) and the CPU engine's at the forced unit, "
+                  "Fermat stage off and on; every survivor lies in its class; "
+                  "and the class cursor loses and repeats nothing at six seams "
+                  "-- " + "; ".join(rows))
+
+
+def g25_round_hash_is_exact():
+    """ROUND_HASH: the inverse-product bins name the residue for every
+    attainable input (at the day-long filter's own sizes, on inputs
+    rebuilt at every interval's edges), a table one bit short or a bound
+    understated is caught, the verdict tables are the kill sets at
+    base + label, and on the device hash == lazy chain."""
+    N, B = 1 << 64, 1 << 32
+    rng = np.random.default_rng(25)
+    checked = edges = 0
+    # (W', periods): A066081 / A069179 n = 10 (the wheel of planner p2, 224
+    # periods), a 2^62 period at 256, and a small wheel
+    shapes = [(598815490465314019, 224), ((1 << 62) + 57, 256),
+              (223092870 // 2 + 1, 96)]
+    qs_all = list(primerange(257, 1100))
+
+    def attainable(M, q, bound, lo, hi):
+        """Real inputs whose U is the first / last multiple of 2^32 in
+        [lo, hi]: v from u, then the low word at both ends of each range
+        that lands the input in [0, bound]."""
+        c_inv = pow(M // q, -1, B)
+        out = []
+        for U in {-(-lo // B) * B, (hi // B) * B}:
+            if not lo <= U <= hi:
+                continue
+            v = ((U >> 32) * c_inv) % B
+            cst = (M * v * B) % N
+            spans = []
+            if cst <= bound:
+                spans.append((0, min(B - 1, (bound - cst) // M)))
+            a, b = -(-(N - cst) // M), min(B - 1, (N + bound - cst) // M)
+            if a <= b:
+                spans.append((a, b))
+            for a, b in spans:
+                for l in {a, b}:
+                    out.append((cst + M * l) % N)
+        return out
+
+    trips = tried = 0
+    for si, (Wp, pv) in enumerate(shapes):
+        # the n = 10 shape in full (the 66 primes its rounds draw on, packs
+        # of three, two and one); the other shapes every third pack of three
+        for size in ((3, 2, 1) if si == 0 else (3,)):
+            pool = qs_all[:66] if si == 0 else qs_all
+            for k in range(0, len(pool) - size + 1,
+                           size if si == 0 else 3 * size):
+                pack = pool[k:k + size]
+                M = 1
+                for q in pack:
+                    M *= q
+                if M >= 1 << 31:
+                    continue
+                bound = Wp - 1 + (pv - 1) * (Wp % M)
+                E = M * (B - 1)
+                minv = pow(M, -1, N)
+                for q in pack:
+                    plan_ = round_hash_plan(M, q, bound, bits_max=13)
+                    if plan_ is None:
+                        if E + bound + 2 * q * (N >> 13) < N:
+                            return False, (f"G25 FAIL: no plan for q={q} in "
+                                           f"M={M} at bound {bound}")
+                        continue
+                    bits, labels = plan_
+                    c, sh = M // q, 32 - bits
+                    xs = [0, 1, q - 1, q, M - 1, M, bound - 1, bound]
+                    xs += [int(v) for v in rng.integers(0, bound + 1, size=24,
+                                                        dtype=np.uint64)]
+                    for x in xs[:12]:
+                        if round_hash_index(x, M, q, bits) != (
+                                ((((x * minv) % N) >> 32) * c) % B) >> sh:
+                            return False, "G25 FAIL: round_hash_index"
+                    for h in range(q + 1):
+                        lo = max(0, -((E - h * N) // q))
+                        hi = min(N - 1, (h * N + bound) // q)
+                        if lo <= hi:
+                            got = attainable(M, q, bound, lo, hi)
+                            edges += len(got)
+                            xs += got
+                    for x in xs:
+                        if not 0 <= x <= bound:
+                            return False, f"G25 FAIL: test input {x} out of range"
+                        i = ((((x * minv) % N) >> 32) * c) % B >> sh
+                        if labels[i] != x % q:
+                            return False, (
+                                f"G25 FAIL: q={q} in pack {M}: input {x} "
+                                f"falls in bin {i} labelled {labels[i]}, and "
+                                f"is {x % q} mod q")
+                        checked += 1
+                    # tripwires: the same inputs against a table one bit
+                    # short, and against a plan made for a tenth of the bound
+                    if bits > 1 and size == 3 and tried < 40:
+                        tried += 1
+                        w2 = N >> (bits - 1)
+                        short = [(-(((q * ((i + 1) * w2 - 1) + E) // N) * N)) % q
+                                 for i in range(1 << (bits - 1))]
+                        bad = any(short[round_hash_index(x, M, q, bits - 1)]
+                                  != x % q for x in xs)
+                        small = round_hash_plan(M, q, bound // 10, bits_max=13)
+                        if small is not None and small[0] < bits:
+                            bad = bad or any(
+                                small[1][round_hash_index(x, M, q, small[0])]
+                                != x % q for x in xs)
+                        trips += 1 if bad else 0
+    if checked < 200000 or edges < 100000:
+        return False, (f"G25 FAIL: {checked} inputs, {edges} at interval "
+                       f"edges -- vacuous")
+    if trips < 10:
+        return False, (f"G25 FAIL: only {trips} short tables broke -- the "
+                       f"emulation cannot see a wrong bin")
+    # the engine's own tables, and the device
+    global ROUND_HASH
+    keep = ROUND_HASH
+    WIDE_SPLIT = dict(p1=[13, 23, 37], p2=[17, 29], p3=[19], q2=4096,
+                      unit=2310, wide=True, lit=20)
+    try:
+        ROUND_HASH = True
+        eh = GpuEngine(5, FA, **WIDE_SPLIT)
+        eh_full = GpuEngine(5, FA, qcap_sigma=-1e9, **WIDE_SPLIT)
+        ROUND_HASH = False
+        e0 = GpuEngine(5, FA, **WIDE_SPLIT)
+    finally:
+        ROUND_HASH = keep
+    kinds = {wb for (_o, _b, _l, _m, _bd, wb) in eh._rhash.values()}
+    if (not (eh.fold and eh.lazy) or e0._rhash or len(eh._rhash) < 12
+            or kinds != {True, False}):
+        return False, (f"G25 FAIL: the device engine hashes "
+                       f"{len(eh._rhash)} round primes (byte and bit tables "
+                       f"{sorted(kinds)}) -- the arms did not toggle")
+    b0 = 4 * eh._g2bits_words
+    cells = 0
+    eqs = eh._g2q_list()
+    for base in (0, int(eh.Wp) * 7, int(eh.Wp) * ((1 << 66) // int(eh.Wp) + 3)):
+        eh._launch_base(base)
+        raw = eh.cp.asnumpy(eh.d_g2bits).view(np.uint8)
+        for gi, (off, bits, labels, M, bound, wb) in eh._rhash.items():
+            q = eqs[gi]
+            if bound != eh.Wp - 1 + (eh.pv - 1) * (eh.Wp % M) or M % q:
+                return False, f"G25 FAIL: the plan of q={q} is not its pack's"
+            kill = set(killed_residues(q, eh.n, eh.fam, eh.unit))
+            want = np.array([1 if (base + int(l)) % q in kill else 0
+                             for l in labels], dtype=np.uint8)
+            got = raw[b0 + off:b0 + off + ((1 << bits) if wb
+                                           else (1 << bits) // 8)]
+            if not wb:
+                got = np.unpackbits(got, bitorder="little")[:1 << bits]
+            if not np.array_equal(got, want):
+                return False, (f"G25 FAIL: the device verdicts of q={q} at "
+                               f"base {base} are not its kill set at "
+                               f"base + label")
+            for x in [int(v) for v in rng.integers(0, bound + 1, size=64,
+                                                   dtype=np.uint64)]:
+                if labels[round_hash_index(x, M, q, bits)] != x % q:
+                    return False, f"G25 FAIL: the engine's plan for q={q}"
+            cells += want.size
+    lo_w, sp_w = 10 ** 15, 4 * 10 ** 13
+    ref_ = e0.survivors_k(lo_w, lo_w + sp_w)
+    got = eh.survivors_k(lo_w, lo_w + sp_w)
+    full = eh_full.survivors_k(lo_w, lo_w + sp_w)
+    if not ref_ or got != ref_ or full != ref_:
+        return False, (f"G25 FAIL: hashed rounds {len(got)} survivors "
+                       f"({len(full)} with the queues forced full), the lazy "
+                       f"chain {len(ref_)}")
+    return True, (f"G25 ok: {checked:,} inputs through the kernel's inverse-"
+                  f"product arithmetic fall in a bin labelled with their "
+                  f"residue ({edges:,} of them rebuilt at the edges of the "
+                  f"q + 1 intervals, packs of one to three primes from 257 "
+                  f"to 1,097 at the n = 10 wheel's W' and 224 periods, at a "
+                  f"2^62 period and at a small wheel); {trips} tables one bit "
+                  f"short or planned for a tenth of the bound misfile an "
+                  f"input (the plan is tight); the engine's {cells:,} "
+                  f"device verdicts over {len(eh._rhash)} primes (byte and "
+                  f"bit tables) at three bases, one past 2^64, are the kill "
+                  f"sets at base + label; and hashed == lazy rounds on the "
+                  f"device, queues sized and forced full ({len(ref_)} "
+                  f"survivors)")
 
 
 GATES = [g7_wheel_matches_oracle, g8_wheel_partitions_the_period,
@@ -7291,7 +8200,9 @@ GATES = [g7_wheel_matches_oracle, g8_wheel_partitions_the_period,
          g20_wide_wheel_matches_narrow_wheel,
          g21_lazy_rounds_are_exact,
          g22_offset_table_matches_definition,
-         g23_fermat_stage_is_exact]
+         g23_fermat_stage_is_exact,
+         g24_split_classes_partition_the_line,
+         g25_round_hash_is_exact]
 
 # Ctrl+C is a normal exit everywhere in this repo (CONVENTIONS.md
 # "Stopping a run"): one path out, no traceback, exit 130.

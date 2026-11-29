@@ -26,27 +26,33 @@ would be theatre.  They share the answer and nothing else.
 Representation.  Candidates are Python integers here and (x, off) pairs on
 the GPU -- x = base + off with base a host-side big int -- so no machine
 word bounds the search (OPTIMIZATION.md 2.7, from the first commit).  x is
-the engines' name for the term; the entries call it X (A069179) and m
-(A066081), and every surface a person reads uses those.
+the engines' name for the term; the entries call it X (A069179), m
+(A066081), p(1) (A341217), p (A049500), a(n) (A124116) and k (A354456), and
+every surface a person reads uses those.
 
-WHAT IS SWEPT.  ONE line per family from the frontier term up (both ladders
-nest: doubling_reference).  The forced primes pin the term to ONE CLASS
-x == r0 (mod unit) -- 2 and every odd prime q with <2, -1> = (Z/q)^* and
-n >= (q - 1)/2 (unit 30030 from n = 6, 570,570 from n = 9, 13,123,110
-from n = 11); r0 = 0 on A069179 (X even) and r0 = unit / 2 on A066081 (m
-odd and 0 mod every odd forced prime) -- and the machinery sweeps the class
-x = r0 + unit*t while this engine marks the dense line knowing nothing of
-r0 or unit, which is what makes the parity gate a check of the forcing as
-well as of the sieve.  The unit is DERIVED per filter (`forced_unit`, from
-the kill sets, and checked against the reference's formula), and a unit
-whose primes are not all forced is refused (`assert_unit`), because a unit
-is a coverage claim.
+WHAT IS SWEPT.  ONE line per family: from the frontier term up on the
+at-least ladders, from the definition's floor on the exact one (A341217;
+doubling_reference).  The forced primes pin the term to ONE CLASS
+x == r0 (mod unit) -- on A069179 and A066081, 2 and every odd prime q with
+<2, -1> = (Z/q)^* and n >= (q - 1)/2 (unit 30030 from n = 6, 570,570 from
+n = 9, 13,123,110 from n = 11), r0 = 0 on A069179 (X even) and r0 = unit /
+2 on A066081 (m odd and 0 mod every odd forced prime); the other families'
+units and classes are the reference's theorem (p(1) == -1 mod 462 at k = 7
+of A341217, p == 1 mod 6 on A049500, a(n) == 119 mod 238 at n = 17 of
+A124116, k == 0 mod 42 at n = 15 of A354456) -- and the machinery sweeps
+the class x = r0 + unit*t while this engine marks the dense line knowing
+nothing of r0 or unit, which is what makes the parity gate a check of the
+forcing as well as of the sieve.  The unit is DERIVED per filter
+(`forced_unit`, from the kill sets, and checked against the reference's
+formula), and a unit whose primes are not all forced is refused
+(`assert_unit`), because a unit is a coverage claim.
 
 THE EXCEPTION ZONE.  A kill by q proves nothing unless the value exceeds q,
 and the smallest value is x - min_offset: X - 1 on A069179, m - 2^n on
-A066081.  So the engines refuse to run at or below x = q2 + min_offset
-(k_floor) and the integers below are classified one at a time
-(prefix_hits).  Both campaigns open far above it.
+A066081, p(1) and p themselves, a(n) + 10, k - 5^n.  So the engines refuse
+to run at or below x = q2 + min_offset (k_floor) and the integers below are
+classified one at a time (prefix_hits).  Every at-least campaign opens far
+above it; A341217's starts at its floor and covers the zone first.
 
 Primality note.  huntlib's Miller-Rabin is DETERMINISTIC below
 MR_VALID_BELOW = 3.317e24, and the largest value of index n is 2^(n-1)*X + 1
@@ -59,9 +65,14 @@ factorization of X (BLS75 Theorem 1 on the plus forms, Theorem 15 on the
 minus forms); on A066081 the values m +- 2^j are structureless and
 huntlib's bounded search on N -+ 1 proves them (28 digits at the day-long
 filter; the launcher's certificate drill measures the route at the
-ceiling).  The ceiling on the term is huntlib's K_CEIL = 1e40.  What ends a
-family is the GPU tail's residue list, which must hold every residue one
-prime can kill -- 2n -- through n_max = 64.
+ceiling).  On A341217 every value N = 5^(j-1)*(p(1)+1) -+ 1 has N +- 1 =
+5^(j-1)*(p(1)+1), so one factorization of p(1) + 1 proves a run the way one
+of X does on A069179; the values of A049500, A124116 and A354456 are
+structureless and go to the bounded search.  The ceiling on the term is
+huntlib's K_CEIL = 1e40.  What ends a family is the GPU tail's residue
+list, which must hold every residue one prime can kill -- one per form --
+through n_max = 64 on the pair families, 127 on A049500 and 128 on A124116
+and A354456.
 
 Gates here: G3 (constructed killed set == oracle divisibility, both
 directions, every family, in x space and in class space, and == a
@@ -86,18 +97,19 @@ _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))
 from huntlib import ceiling as _ceiling                        # noqa: E402
 from huntlib import shutdown as _shutdown                      # noqa: E402
 from huntlib.primes import MR_VALID_BELOW, mr_is_prime         # noqa: E402
-from doubling_reference import (FAMILIES, FOUND, KNOWN, family,   # noqa: E402
-                                floor_x, forbidden_k_residues,
+from doubling_reference import (FAMILIES, FOUND, KNOWN, exact,   # noqa: E402
+                                family, floor_x, forbidden_k_residues,
                                 forced_formula, forms, frontier,
-                                maxkills, min_offset, nforms,
+                                index_of, maxkills, min_offset, nforms,
                                 run_length as oracle_run_length,
                                 value, values, w, w_formula, x_min)
 
 Q2_DEFAULT = 65536           # sieve depth (primes the engines test)
 
 # The largest prime the forcing search runs over.  A forced prime q needs
-# n >= (q - 1)/2 (doubling_reference), and the last index either family can
-# run is n_max = 64 (below), so no prime past 130 is ever forced here.
+# n >= (q - 1)/2 on the pair families and n >= q - 1 on the single ones
+# (doubling_reference), and the last indices are 64 and 128 (below), so no
+# prime past 130 is ever forced here.
 UNIT_UPTO = 140
 
 # THE CEILING ON THE TERM: huntlib's, MEASURED for this project's shape (the
@@ -115,7 +127,8 @@ NRES_MAX = 128
 
 
 def n_max(fam):
-    """The largest index n whose proved kill bound fits NRES_MAX: 64."""
+    """The largest index n whose proved kill bound fits NRES_MAX: 64 on the
+    pair families, 127 on A049500, 128 on A124116 and A354456."""
     fam = family(fam)
     n = 1
     while maxkills(fam, n + 1) <= NRES_MAX:
@@ -196,7 +209,7 @@ def w_fast(q, n, fam):
     return len(_xkills(int(q), int(n), family(fam)))
 
 
-def killed_residues(q, n, fam, unit=1):
+def killed_residues(q, n, fam, unit=1, r0=None):
     """K(q, S): the residues of x that some form of index n makes
     divisible by q, by inversion (module docstring).
 
@@ -208,6 +221,10 @@ def killed_residues(q, n, fam, unit=1):
     cannot -- and returns the empty list.  The map is a bijection of Z/q, so
     the sizes, hence the survival curve and the wheel counts, are unchanged
     (G3 pins this against the x-space set).
+
+    An EXPLICIT class `r0` (one of `split_classes`: the unit then holds a
+    prime that keeps several classes, each swept as its own line) is the
+    same map at that residue; `assert_class` has checked it is admissible.
     """
     unit = int(unit)
     if unit % q == 0:
@@ -215,7 +232,8 @@ def killed_residues(q, n, fam, unit=1):
     ks = _xkills(int(q), int(n), family(fam))
     if unit == 1:
         return sorted(ks)
-    r, inv = unit_residue(n, fam, unit), pow(unit, -1, q)
+    r = unit_residue(n, fam, unit) if r0 is None else int(r0)
+    inv = pow(unit, -1, q)
     return sorted({((k - r) * inv) % q for k in ks})
 
 
@@ -266,6 +284,26 @@ def forced_class(n, fam, upto=UNIT_UPTO):
     return unit_residue(n, fam, u), u
 
 
+def _assert_unit_shape(n, fam, unit):
+    """The part of `assert_unit` that is about the integer alone: positive,
+    squarefree, every prime factor under UNIT_UPTO."""
+    unit = int(unit)
+    if unit < 1:
+        raise ValueError(f"unit {unit} is not a positive integer")
+    rest = unit
+    for q in primerange(2, UNIT_UPTO):
+        if unit % (q * q) == 0:
+            raise ValueError(
+                f"unit {unit} is not squarefree: forcing pins x mod {q}, "
+                f"never mod {q * q}")
+        while rest % q == 0:
+            rest //= q
+    if rest != 1:
+        raise ValueError(f"unit {unit} has a prime factor above {UNIT_UPTO}, "
+                         f"which nothing forces")
+    return unit
+
+
 def assert_unit(n, fam, unit):
     """Raise unless `unit` is SQUAREFREE and every prime factor of it is
     forced at index n.
@@ -274,12 +312,12 @@ def assert_unit(n, fam, unit):
     engine sweeping x = r + unit*t never looks at the other classes, and if
     a prime of the unit leaves two classes free it has silently dropped one
     of them.  So the check is against the definition -- exactly one free
-    class per prime of the unit -- and it raises.
+    class per prime of the unit -- and it raises.  A unit holding a SPLIT
+    prime (several classes, every one of them swept) goes through
+    `assert_class` with its residue instead; this guard stays strict.
     """
     fam = family(fam)
-    unit = int(unit)
-    if unit < 1:
-        raise ValueError(f"unit {unit} is not a positive integer")
+    unit = _assert_unit_shape(n, fam, unit)
     for q in primerange(2, UNIT_UPTO):
         if unit % q == 0 and len(_free(q, n, fam)) != 1:
             raise ValueError(
@@ -288,18 +326,55 @@ def assert_unit(n, fam, unit):
                 f"not 1, so an engine sweeping x = r + {unit}*t would skip "
                 f"line it claims to cover; the largest admissible unit here "
                 f"is {forced_unit(n, fam)}")
-        if unit % (q * q) == 0:
-            raise ValueError(
-                f"unit {unit} is not squarefree: forcing pins x mod {q}, "
-                f"never mod {q * q}")
-    rest = unit
-    for q in primerange(2, UNIT_UPTO):
-        while rest % q == 0:
-            rest //= q
-    if rest != 1:
-        raise ValueError(f"unit {unit} has a prime factor above {UNIT_UPTO}, "
-                         f"which nothing forces")
     return unit
+
+
+def split_classes(n, fam, unit):
+    """EVERY residue r (mod unit) a term of index n can lie in, sorted: the
+    CRT of one free class per prime of `unit` -- a single residue (the
+    forced class, `unit_residue`) when every prime of the unit is forced,
+    and the product of the free counts when a prime of the unit is SPLIT
+    (23 keeps 3 of its classes at n = 10, so 570,570 * 23 holds three).
+    The list is the coverage claim of a campaign that sweeps the classes
+    one by one: the union of the classes is exactly the admissible set,
+    which G24 checks by walking every residue of the unit.
+    """
+    fam = family(fam)
+    unit = _assert_unit_shape(n, fam, unit)
+    out, m = [0], 1
+    for q in primerange(2, UNIT_UPTO):
+        if unit % q:
+            continue
+        frees = _free(q, n, fam)
+        if not frees:
+            raise ValueError(f"{q} kills every residue at index {n} of {fam}")
+        inv = pow(m, -1, q)
+        out = [r + m * (((a - r) * inv) % q) for r in out for a in frees]
+        m *= q
+    return sorted(out)
+
+
+def assert_class(n, fam, unit, r0):
+    """Raise unless x == r0 (mod unit) is an ADMISSIBLE class at index n:
+    the unit squarefree with every prime under UNIT_UPTO, and r0 free at
+    every prime of it -- so an engine sweeping x = r0 + unit*t skips no
+    candidate of its class and claims no other.  Returns (unit, r0).  The
+    forced class passes too (its residue is free at every unit prime); what
+    this does NOT check is that the classes together cover the admissible
+    set -- that is `split_classes`' list, and the campaign sweeps all of it.
+    """
+    fam = family(fam)
+    unit = _assert_unit_shape(n, fam, unit)
+    r0 = int(r0)
+    if not 0 <= r0 < unit:
+        raise ValueError(f"class residue {r0} is not in [0, {unit})")
+    for q in primerange(2, UNIT_UPTO):
+        if unit % q == 0 and (r0 % q) not in _free(q, n, fam):
+            raise ValueError(
+                f"class {r0} (mod {unit}) is killed by {q} at index {n} of "
+                f"{fam}: {r0 % q} is not among its free residues "
+                f"{_free(q, n, fam)}")
+    return unit, r0
 
 
 # ------------------------------------------------------------- classify
@@ -380,14 +455,18 @@ class CpuEngine:
     line fits.
     """
 
-    def __init__(self, n, fam, q2=Q2_DEFAULT, unit=1):
+    def __init__(self, n, fam, q2=Q2_DEFAULT, unit=1, r0=None):
         self.n = int(n)
         self.fam = family(fam)
         self.q2 = q2
-        self.unit = assert_unit(self.n, self.fam, unit)
-        self.r0 = unit_residue(self.n, self.fam, self.unit) if self.unit > 1 else 0
+        if r0 is None:
+            self.unit = assert_unit(self.n, self.fam, unit)
+            self.r0 = unit_residue(self.n, self.fam, self.unit) if self.unit > 1 else 0
+        else:
+            # an EXPLICIT class of a unit holding a split prime
+            self.unit, self.r0 = assert_class(self.n, self.fam, unit, r0)
         self.primes = list(primerange(2, q2 + 1))
-        self.table = {q: killed_residues(q, n, self.fam, self.unit)
+        self.table = {q: killed_residues(q, n, self.fam, self.unit, self.r0)
                       for q in self.primes}
         self.marks_per_k = sum(len(v) / q for q, v in self.table.items())
 
@@ -489,13 +568,19 @@ def _brute_kills(q, n, fam):
 
 
 # THE FORCED CLASSES the campaigns run in, per family and filter (G3 checks
-# the engine's against these: the unit by the theorem, r0 = 0 on A069179 and
-# unit / 2 on A066081).
+# the engine's against these: the unit by the theorem, r0 = 0 on A069179,
+# unit / 2 on A066081, unit - 1 on A341217 (p(1) + 1 == 0), 1 mod 6 on
+# A049500, odd and 0 mod the odd forced primes on A124116, 0 on A354456).
 _WANT_CLASSES = {
     "A069179": {(0, 6), (0, 30), (0, 210), (0, 2310), (0, 30030), (0, 570570),
                 (0, 13123110)},
     "A066081": {(3, 6), (15, 30), (105, 210), (1155, 2310), (15015, 30030),
                 (285285, 570570), (6561555, 13123110)},
+    "A341217": {(5, 6), (41, 42), (461, 462), (7853, 7854), (149225, 149226),
+                (3432197, 3432198)},
+    "A049500": {(1, 6)},
+    "A124116": {(1, 2), (7, 14), (119, 238), (2261, 4522)},
+    "A354456": {(0, 2), (0, 6), (0, 42), (0, 714)},
 }
 
 
@@ -515,7 +600,7 @@ def g3_table_matches_divisibility():
                     return False, (f"G3 FAIL: {fam} n={n} q={q} "
                                    f"built={sorted(built)} direct={sorted(direct)}")
                 if (len(built) != w(q, n, fam) or len(built) != w_fast(q, n, fam)
-                        or len(built) != w_formula(q, n)):
+                        or len(built) != w_formula(q, n, fam)):
                     return False, f"G3 FAIL: {fam} n={n} q={q}: |K| disagrees"
                 for u in built:                 # and the kill is a real kill
                     if not any(value(f, u) % q == 0 for f in fs):
@@ -547,9 +632,11 @@ def g3_table_matches_divisibility():
             unit = forced_unit(n, fam)
             r = unit_residue(n, fam, unit)
             classes.setdefault(fam, set()).add((r, unit))
+            # the oracle's walk of each unit prime, once (not once an x)
+            walks = {q: set(forbidden_k_residues(q, n, fam))
+                     for q in primerange(2, UNIT_UPTO) if unit % q == 0}
             free = [x for x in range(unit) if all(
-                x % q not in forbidden_k_residues(q, n, fam)
-                for q in primerange(2, UNIT_UPTO) if unit % q == 0)] if unit < 10 ** 6 else [r]
+                x % q not in kq for q, kq in walks.items())] if unit < 10 ** 6 else [r]
             if free != [r]:
                 return False, (f"G3 FAIL: {fam} n={n}: the oracle leaves the "
                                f"classes {free} mod {unit} free, the engine "
@@ -576,9 +663,16 @@ def g3_table_matches_divisibility():
         if not classes[fam] <= _WANT_CLASSES[fam]:
             return False, (f"G3 FAIL: {fam}'s forced classes are {classes[fam]}, "
                            f"not among {_WANT_CLASSES[fam]}")
-        for n_, want_u in ((6, 30030), (9, 570570), (10, 570570), (11, 13123110)):
-            if forced_unit(n_, fam) != want_u:
-                return False, f"G3 FAIL: {fam} n={n_} forces {forced_unit(n_, fam)}"
+    for fam, units in ((("A069179", "A066081"), ((6, 30030), (9, 570570),
+                                                 (10, 570570), (11, 13123110))),
+                       (("A341217",), ((7, 462), (8, 7854), (10, 149226))),
+                       (("A049500",), ((16, 6), (20, 6))),
+                       (("A124116",), ((17, 238), (18, 4522), (21, 4522))),
+                       (("A354456",), ((15, 42), (16, 714), (20, 714)))):
+        for f in fam:
+            for n_, want_u in units:
+                if forced_unit(n_, f) != want_u:
+                    return False, f"G3 FAIL: {f} n={n_} forces {forced_unit(n_, f)}"
     refused = 0
     for fam in FAMILIES:
         n = frontier(fam) + 1
@@ -590,9 +684,8 @@ def g3_table_matches_divisibility():
             except ValueError:
                 refused += 1
     opens = "; ".join("%s n = %d x == %d (mod %d)" % ((fam, n) + forced_class(n, fam))
-                      for fam, n in (("A069179", frontier("A069179") + 1),
-                                     ("A069179", 10), ("A066081", frontier("A066081") + 1),
-                                     ("A066081", 11)))
+                      for fam, n in [(f, frontier(f) + 1) for f in FAMILIES]
+                      + [("A069179", 10), ("A066081", 11)])
     return True, (f"G3 ok: the inversion K(q, S) == direct divisibility in "
                   f"both directions at all {checked} (q < 300, index, family), "
                   f"with |K| equal to the walk's and the formula's; == a "
@@ -617,10 +710,17 @@ def g4_cpu_matches_oracle():
         # at n = 10) the dense t line of the forced class, which is what the
         # campaign's parity gate compares the device against
         windows += [(fam, 3, 128, 70_000, 400_000, 1),
-                    (fam, 5, 64, 2_000_000, 4_000_000, 1),
-                    (fam, top, 64, 5 * 10 ** 12, 1_000_000, forced_unit(top, fam)),
-                    (fam, 10, 64, 10 ** 15, 1_000_000, 570570),
-                    (fam, 12, 64, 10 ** 15, 1_000_000, 13123110)]
+                    (fam, top, 64, 5 * 10 ** 12, 1_000_000, forced_unit(top, fam))]
+        if fam in ("A069179", "A066081"):
+            windows += [(fam, 5, 64, 2_000_000, 4_000_000, 1),
+                        (fam, 10, 64, 10 ** 15, 1_000_000, 570570),
+                        (fam, 12, 64, 10 ** 15, 1_000_000, 13123110)]
+        else:
+            # the other bases' n = 3 windows hold 57 to 7,658 survivors
+            # already; their n = 5 windows cost 2-3 s of oracle each and
+            # test nothing the n = 3 one does not (measured 2026-11-27)
+            windows += [(fam, top + 2, 64, 10 ** 15, 1_000_000,
+                         forced_unit(top + 2, fam))]
     for fam, n, q2, k_lo, span, unit in windows:
         eng = CpuEngine(n, fam, q2=q2, unit=unit)
         r0 = eng.r0
@@ -634,6 +734,17 @@ def g4_cpu_matches_oracle():
         fs = forms(fam, n)
         t0 = -((r0 - int(k_lo)) // unit)
         t_end = -((r0 - int(k_hi)) // unit)
+        # every value of every form, tested for divisibility at every residue
+        # of every prime (a*x + b mod q depends on x mod q alone), then read
+        # at each x's residue: one gather a prime where a pass a form was 20
+        # s of the battery once the other bases joined (2026-11-27)
+        dead = {}
+        for q in smalls:
+            rr = np.arange(q, dtype=np.int64)
+            d = np.zeros(q, dtype=bool)
+            for a, b in fs:
+                d |= ((a % q) * rr + (b % q)) % q == 0
+            dead[q] = d
         for c0 in range(t0, t_end, 1 << 22):
             hi = min(c0 + (1 << 22), t_end)
             idx = np.arange(0, hi - c0, dtype=np.int64)
@@ -641,9 +752,7 @@ def g4_cpu_matches_oracle():
             for q in smalls:
                 # x mod q for x = r0 + unit*(c0 + idx), in small integers
                 r = ((r0 + unit * c0) % q + (unit % q) * idx) % q
-                for a, b in fs:                 # every value of every form
-                    v = ((a % q) * r + (b % q)) % q
-                    ok &= v != 0
+                ok &= ~dead[q][r]
             want.update(r0 + unit * (c0 + int(i)) for i in idx[ok].tolist())
         if got != want:
             bad = sorted(got ^ want)[:4]
@@ -655,24 +764,30 @@ def g4_cpu_matches_oracle():
         checks += len(want)
     return True, (f"G4 ok: engine survivors == the definition's (every value "
                   f"of every form tested for divisibility) on {len(windows)} "
-                  f"populated windows ({checks} survivors; both families, "
-                  f"filters 3 to 12, at 7e4 to 1e15, the dense x line at the "
+                  f"populated windows ({checks} survivors; every family, "
+                  f"filters 3 to 19, at 7e4 to 1e15, the dense x line at the "
                   f"low filters and the dense t line of the forced class at "
                   f"the open ones and above)")
 
 
-# Published terms a CPU sweep affords in a gate: a(5) of both entries, in the
-# forced class (4.2e10 of X above a(4) = 253,680 in the class 0 mod 2310, and
-# 4.1e10 of m above a(4) = 50,943,795 in the class 1155 mod 2310: 1.8e7 of t
-# each).  Everything bigger is the GPU canaries'.
-G5_TERMS = {"A069179": (4, 5), "A066081": (5,)}
+# Published terms a CPU sweep affords in a gate, each in its forced class:
+# a(4) and a(5) of A069179 (4.2e10 of X above a(4) = 253,680 in the class 0
+# mod 2310: 1.8e7 of t), a(5) of A066081 (4.1e10 of m in the class 1155 mod
+# 2310), a(4) of A341217 from its floor (exact: 1,720,949, the class 41 mod
+# 42), a(10) of A049500 (1.3e7 of p in the class 1 mod 6), a(11) of A124116
+# (1.7e8 in the class 7 mod 14) and a(10) of A354456 (2.1e8 in the class 0
+# mod 42).  Everything bigger is the GPU canaries'.
+G5_TERMS = {"A069179": (4, 5), "A066081": (5,), "A341217": (4,),
+            "A049500": (10,), "A124116": (11,), "A354456": (10,)}
 
 
 def g5_rederive_knowns():
     """The CPU engine finds published terms of EVERY family end-to-end, and
-    FIRST: the sweep starts AT the index's floor (a(n - 1), inclusive), in
-    the forced class, with the exception zone above it covered by brute
-    force, so the claim is about the line and not about a window."""
+    FIRST: the sweep starts AT the index's floor (a(n - 1), inclusive, on an
+    at-least family; the definition's floor on an exact one), in the forced
+    class, with the exception zone above it covered by brute force, so the
+    claim is about the line and not about a window.  On the exact family a
+    hit counts only if its run stops at the index."""
     found = []
     for fam, ns in G5_TERMS.items():
         for n in ns:
@@ -681,13 +796,21 @@ def g5_rederive_knowns():
             eng = CpuEngine(n, fam, q2=q2, unit=unit)
             target = KNOWN[fam][n]
             lo = floor_x(fam, n)
-            pre = [x for x, r in prefix_hits(fam, n, q2, floor=nforms(fam, n))
-                   if x >= lo]
+            rn = n + 1 if exact(fam) else n
+
+            def at(r):
+                # at least index n -- or exactly n on an exact family
+                ix = index_of(fam, r)
+                return ix == n if exact(fam) else ix >= n
+            pre = [x for x, r in prefix_hits(fam, n, q2, floor=nforms(fam, n),
+                                             read_n=rn)
+                   if x >= lo and at(r)]
             if pre and min(pre) < target:
                 return False, (f"G5 FAIL: {fam}: the exception zone holds "
                                f"{min(pre)} below a({n}) = {target}")
             start = max(lo, k_floor(q2, n, fam) + 1)
-            hits = eng.hunt(start, target + 1)
+            hits = [(k, r) for k, r in eng.hunt(start, target + 1, read_n=rn)
+                    if at(r)]
             if not hits or min(k for k, _ in hits) != target:
                 return False, (f"G5 FAIL: {fam} least solution of index {n} from "
                                f"{lo} came out {min(hits)[0] if hits else None}, "
@@ -695,7 +818,8 @@ def g5_rederive_knowns():
             found.append(f"{fam} a({n}) (class {eng.r0} mod {unit})")
     return True, ("G5 ok: CPU engine re-derived " + ", ".join(found) +
                   " end-to-end as FIRST occurrences from each index's floor "
-                  "(inclusive; the zone by brute force), each at its OEIS index")
+                  "(inclusive; the zone by brute force; A341217's an exact "
+                  "run from its definition's floor), each at its OEIS index")
 
 
 def g6_run_length_matches_oracle():
@@ -723,19 +847,31 @@ def g6_run_length_matches_oracle():
             seen += 2
     # the entries' own small cases: X = 4 runs 3 forms (3, 5, 7, then 9),
     # X = 6 runs 5 (5, 7, 11, 13, 23, then 25), m = 5 runs 2 (3, 7, then
-    # 1), m = 15 runs 6 (then 15 - 16 < 2), m = 2 runs 0
+    # 1), m = 15 runs 6 (then 15 - 16 < 2), m = 2 runs 0; p(1) = 3 runs 3
+    # (3, 5, 19, then 21) and p(1) = 5 runs 6 (then 749 = 7*107: the
+    # entry's %e lines); p = 3 runs 4 (3, 7, 19, 67, then 259 = 7*37, its
+    # %e line); a(n) = 9 runs 4 (19, 109, 1009, 10009, then 100009); k = 7
+    # runs 1 (2, then 7 - 25 < 2) and k = 132 runs 3 (127, 107, 7: its %e)
     if (run_length_fast("A069179", 4, 3) != 3 or run_length_fast("A069179", 6, 3) != 5
             or run_length_fast("A069179", 2, 3) != 0
             or run_length_fast("A066081", 5, 3) != 2
             or run_length_fast("A066081", 15, 4) != 6
-            or run_length_fast("A066081", 2, 3) != 0):
+            or run_length_fast("A066081", 2, 3) != 0
+            or run_length_fast("A341217", 3, 4) != 3
+            or run_length_fast("A341217", 5, 4) != 6
+            or run_length_fast("A049500", 3, 5) != 4
+            or run_length_fast("A124116", 9, 6) != 4
+            or run_length_fast("A354456", 7, 3) != 1
+            or run_length_fast("A354456", 132, 4) != 3):
         return False, "G6 FAIL: the small cases read wrong"
     return True, (f"G6 ok: engine run lengths == sympy BPSW on {seen} "
-                  f"candidates across both families (2^64 + 13, 10^28 among "
+                  f"candidates across every family (2^64 + 13, 10^28 among "
                   f"them), every published term reads its full form count in "
                   f"both, and the entries' own small cases read as they say "
                   f"(X = 4 runs 3 forms -- one pair and a half -- and X = 6 "
-                  f"runs 5; m = 5 runs 2, m = 15 runs 6)")
+                  f"runs 5; m = 5 runs 2, m = 15 runs 6; p(1) = 3 runs 3 and "
+                  f"p(1) = 5 runs 6; p = 3 runs 4; a(n) = 9 runs 4; k = 7 "
+                  f"runs 1 and k = 132 runs 3)")
 
 
 def g10_values_stay_inside_the_mr_bound():
@@ -769,24 +905,29 @@ def g10_values_stay_inside_the_mr_bound():
         if any(K_CEIL <= x for x in FOUND[fam].values()):
             return False, f"G10 FAIL: a {fam} find sits at or above the ceiling"
         nm = n_max(fam)
-        if not maxkills(fam, nm) <= NRES_MAX < maxkills(fam, nm + 1) or nm != 64:
+        want_nm = {"A069179": 64, "A066081": 64, "A341217": 64,
+                   "A049500": 127}.get(fam, 128)
+        if not maxkills(fam, nm) <= NRES_MAX < maxkills(fam, nm + 1) or nm != want_nm:
             return False, f"G10 FAIL: {fam}'s last expressible index is {nm}"
         if nm <= frontier(fam) + 3:
             return False, f"G10 FAIL: {fam} has too few open indices the engine can express"
         rows.append(f"{fam} n = {frontier(fam) + 1}: crossing x = "
                     f"{k_proof(frontier(fam) + 1, fam):.4g}, n = 10: "
                     f"{k_proof(10, fam):.4g}, last index {nm}")
-    if x_min("A066081", 9) != 514 or x_min("A069179", 9) != 3:
+    if (x_min("A066081", 9) != 514 or x_min("A069179", 9) != 3
+            or x_min("A341217", 9) != 3 or x_min("A049500", 9) != 2
+            or x_min("A124116", 9) != 1 or x_min("A354456", 9) != 5 ** 9 + 2):
         return False, "G10 FAIL: x_min is not the definition's floor"
     return True, ("G10 ok: the proof crossing is where the largest value of "
                   "the index reaches the deterministic MR bound (3.317e24), "
                   f"tight to one x at every index checked ({'; '.join(rows)}: "
                   "the day-long campaigns classify past it, and every discovery "
                   "is proved by certificate); the engine floor is the last x "
-                  "whose smallest value (X - 1; m - 2^n) is at most the depth; "
-                  "the ceiling on the term is huntlib's K_CEIL = %.4g on every "
-                  "family; and the last filter is the one whose proved kill "
-                  "bound 2n fills the GPU tail's residue list (NRES_MAX = %d)"
+                  "whose smallest value (X - 1; m - 2^n; p(1); p; a(n) + 10; "
+                  "k - 5^n) is at most the depth; the ceiling on the term is "
+                  "huntlib's K_CEIL = %.4g on every family; and the last "
+                  "filter is the one whose proved kill bound (one residue a "
+                  "form) fills the GPU tail's residue list (NRES_MAX = %d)"
                   % (K_CEIL, NRES_MAX))
 
 

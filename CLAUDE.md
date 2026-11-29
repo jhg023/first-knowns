@@ -483,25 +483,34 @@ project and stays.
    q, a wheel period W, a killed set K, BLS75's F and R) may stay unless it
    collides with an entry's letter.
 
-5j. **OVER-SWEEP IS NOT BOUGHT UNLESS IT IS SMALL AGAINST WHAT IT BUYS
-   (owner directive 2026-10-13, every project).** A coarser coverage unit
-   -- a longer wheel period, a wider window, residue classes enumerated
-   outside the period -- confirms a find only when the whole unit holding
-   it closes, so the campaign sweeps past the find for up to one unit and
-   the owner waits for it. Before taking any configuration whose coverage
-   unit is longer than the one running, price the EXPECTED over-sweep
-   (about half a unit, in hours, at the new rate, from the odds model
-   conditional on the cursor) against the hours the higher rate saves over
-   the remaining expected search to that term, and take it only when the
-   first is a small fraction of the second; a wash or a gain measured in
-   the same hours it delays is a decline. The planner's objective (the
-   expected clock to a CONFIRMED find) already charges the over-sweep; this
-   rule is the threshold on top of it, and it is the owner's. The case that
-   wrote it: polynomial-runs' six-class wheel to 59 is 1.31x on the device
-   and makes the coverage unit 59x longer, 27 h of expected over-sweep
-   against 1.3 days saved on A347537's a(21) from the cursor -- DECLINED
-   there; 25 h against 44 days on a(22) -- admissible there, as a priced
-   option for the owner (OPTIMIZATION.md 2.15, the project's log round 3).
+5j. **OVER-SWEEP IS BOUGHT WHEN IT SAVES MORE TIME THAN IT ADDS BACK, AND
+   IT IS PRICED EITHER WAY (owner directives 2026-10-13 and 2026-10-27,
+   every project).** A coarser coverage unit -- a longer wheel period, a
+   wider window, residue classes enumerated outside the period -- confirms
+   a find only when the whole unit holding it closes, so the campaign
+   sweeps past the find for up to one unit and the owner waits for it.
+   Before taking any configuration whose coverage unit is longer than the
+   one running, price the EXPECTED over-sweep (about half a unit, in hours,
+   at the new rate, from the odds model conditional on the cursor) against
+   the hours the higher rate saves over the remaining expected search to
+   that term, and write both numbers in the log. **The threshold is net
+   time: take it when the hours it saves exceed the hours it adds back**
+   (owner, 2026-10-27: "if the optimization saves more time than it adds
+   back, I don't see a reason not to implement it"); a wash is a decline.
+   That is the planner's own objective -- the expected clock to a
+   CONFIRMED find already charges the over-sweep -- so a priced option
+   that improves it is built, not shelved; the 2026-10-13 wording ("a
+   small fraction of what it buys") is superseded. State the saving on the
+   mean search AND to the median, because the model's law has a long tail
+   and the two can disagree. The cases: polynomial-runs' six-class wheel to
+   59, 1.31x on the device for a 59x unit, 27 h of expected over-sweep
+   against 31 h saved on A347537's a(21) from the cursor -- a wash,
+   declined; 25 h against 44 days on a(22) -- taken when that filter is
+   reached (OPTIMIZATION.md 2.15, its log round 3); doubling-ladders'
+   three-class wheel with 67 at n = 10, 1.29x on the line for a 67x unit,
+   24 h of expected over-sweep against 108 h saved to A069179's a(10)
+   median (228 h on the mean search) and 27 h (59 h) on A066081's --
+   BUILT at both, planner p2 (its log rounds 2 and 3).
 
 5k. **A RARE HOST PATH IS PRICED BY ITS RATE, AND ANNOUNCED WHEN IT RUNS
    (2026-11-11, every project).** The segment loop's cost is its TAIL: a

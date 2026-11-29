@@ -15,8 +15,20 @@ costs a factor of about (ln X)^2 * 2^(2n-2)... over index n - 1 only
 through the two new logarithms and the series: the growth here is about
 3-4 decades of X per index (a(6) = 7.4e13 to the a(10) median 1.35e28).
 
-THE LINES.  Both ladders nest: index n is searched from a(n - 1),
-inclusive.  Both floors are what the validation draws use.
+THE LINES.  Every ladder nests.  On the at-least families index n is
+searched from a(n - 1), inclusive; on the exact one (A341217) from the
+definition's floor, because a(k) may lie below a(k - 1).  Those floors are
+what the validation draws use.  The intensity is the AT-LEAST one (index n
+or more) on every family: on A341217 the exact intensity is that less the
+intensity of index k + 1, which is under a thousandth of it at the heights
+the campaign runs (one more twin pair at 5^k times the value), so the
+model's quantiles stand for both.
+
+THE OTHER BASES (2026-11-27).  A341217's forms are A069179's with 5 for 2
+(written in p(1): 5^(j-1)*p(1) + 5^(j-1) -+ 1), A049500's p and p + 4^k,
+A124116's a(n) + 10^k and A354456's k - 5^i; the series and the integral
+are the same code over their forms, and G11 scores the four entries'
+published terms with the first two's.
 
 VALIDATION (G11), stated before any run.  E -- the expected number of hits
 between the floor and the a(n) that actually occurred -- is Exp(1) if the
@@ -50,8 +62,8 @@ import os
 import numpy as np
 from sympy import primerange
 
-from doubling_reference import (FAMILIES, KNOWN, K_FLOOR, family, floor_x,
-                                forms, frontier, nforms, term, x_min)
+from doubling_reference import (FAMILIES, KNOWN, K_FLOOR, exact, family,
+                                floor_x, forms, frontier, nforms, term, x_min)
 
 QMAX = 200_000
 _PRIMES = list(primerange(2, QMAX))
@@ -190,8 +202,11 @@ def expected_sweep(fam, n, floor_k, start_x, seg, hi=None):
 
 def floor_for(fam, n, frontier_x):
     """Where the search for a(n) starts: the frontier term, inclusive (the
-    ladders nest), never below the definition's own floor."""
+    ladders nest), never below the definition's own floor -- and on an
+    exact family the definition's floor itself."""
     fam, n = family(fam), int(n)
+    if exact(fam):
+        return x_min(fam, n)
     return max(int(frontier_x), x_min(fam, n))
 
 
@@ -204,11 +219,22 @@ def plan_floor(fam, n):
     top = frontier(fam)
     if n - 1 <= top:
         return floor_x(fam, n)
+    # THE CHAIN IS KEPT, step by step: the median of a(m) from the chain's
+    # value at m - 1 is the same number whichever filter asks, and a fresh
+    # chain per question re-ran its 90-step bisections (4 s of the battery
+    # in the planner, OPTIMIZATION_LOG.md round 9).  Keyed on the frontier
+    # and its term, so a chain is never read across a different frontier.
     x = term(fam, top)
     for m in range(top + 1, n):
-        med = quantile(fam, m, x, 0.5)
-        x = int(med) if med is not None else x
+        key = (fam, top, x, m)
+        if key not in _CHAIN:
+            med = quantile(fam, m, x, 0.5)
+            _CHAIN[key] = int(med) if med is not None else x
+        x = _CHAIN[key]
     return max(x, x_min(fam, n))
+
+
+_CHAIN = {}
 
 
 def density(fam, n, upto=60):
@@ -230,9 +256,9 @@ def predictions(fam, frontier_n, frontier_x, n_ahead=3, ceiling=None):
     huntlib.rungs.LiveLadder (OPTIMIZATION.md 2.14)."""
     fam = family(fam)
     out = {}
-    base = int(frontier_x)
     for n in range(frontier_n + 1, frontier_n + 1 + n_ahead):
         qs = {}
+        base = floor_for(fam, n, frontier_x)
         if ceiling is not None and base >= ceiling:
             break
         for name in QUANTILES:
@@ -247,12 +273,19 @@ def predictions(fam, frontier_n, frontier_x, n_ahead=3, ceiling=None):
 def independent_knowns(fam):
     """[(n, floor, a(n))] for the published terms the model is scored on:
     searched for, strictly above the predecessor and at or above the
-    exception zone, from max(predecessor, K_FLOOR)."""
+    exception zone, from max(predecessor, K_FLOOR) -- or, on an exact
+    family, every term at or above the zone, from K_FLOOR (its line starts
+    at the definition's floor)."""
     fam = family(fam)
     out = []
     for n in sorted(KNOWN[fam]):
         x = KNOWN[fam][n]
-        if x < K_FLOOR or n == 1 or x <= KNOWN[fam][n - 1]:
+        if x < K_FLOOR or n == 1:
+            continue
+        if exact(fam):
+            out.append((n, max(x_min(fam, n), K_FLOOR), x))
+            continue
+        if x <= KNOWN[fam][n - 1]:
             continue
         out.append((n, max(KNOWN[fam][n - 1], K_FLOOR), x))
     return out
@@ -333,8 +366,10 @@ def g12_monotone_and_sane():
                 if not 0 <= b - a <= 2:
                     return False, (f"G12 FAIL: {fam} q = {q} gained {b - a} "
                                    f"killed residues from index {n + 1}")
+        # the strong regime: the pair families keep 1e-9 to 1e-6 of the line
+        # to 59; A049500, which only 2 and 3 force, keeps 3.7e-5 at n = 16
         d = density(fam, top + 1)
-        if not 1e-11 < d < 1e-5:
+        if not 1e-11 < d < 1e-4:
             return False, f"G12 FAIL: {fam} keeps {d:.3g} of x to 59"
         rows.append("%s S(%d) = %.3g, %.2g of the line to 59, a(%d) median %.3g"
                     % (fam, top + 1, math.exp(log_singular(fam, top + 1)), d,
@@ -367,13 +402,19 @@ def write_model_results(path=None):
                                 "model_results.json")
     out = {"model": "Bateman-Horn over the forms of an index: 2^k*X - 1 and "
                     "2^k*X + 1, k = 0..n-1 (A069179); m + 2^j and m - 2^j, "
-                    "0 < j <= n (A066081); each index from a(n-1) inclusive. "
-                    "w(q,S) is the size of the sieve's own killed set, "
-                    "|{+-2^k : k < n}|.",
+                    "0 < j <= n (A066081); p(j) and p(j)+2 for j = 1..k, "
+                    "p(j) = 5^(j-1)*(p(1)+1) - 1 (A341217); p and p + 4^k, "
+                    "k = 1..n (A049500); a(n) + 10^k, 1 <= k <= n (A124116); "
+                    "k - 5^i, i = 1..n (A354456). w(q,S) is the size of the "
+                    "sieve's own killed set, a set of signed powers of the "
+                    "base.",
            "qmax": QMAX,
            "units": "every depth is a candidate for a(n), the published term "
-                    "itself: X on A069179, m on A066081",
-           "floors": "a(n) is searched from a(n-1), inclusive: the ladders nest",
+                    "itself: X on A069179, m on A066081, p(1) on A341217, p "
+                    "on A049500, a(n) on A124116, k on A354456",
+           "floors": "a(n) is searched from a(n-1), inclusive, on the at-least "
+                     "ladders; a(k) of A341217 (exact runs) from its "
+                     "definition's floor",
            "caveat": "the validation draws cannot pin a bias either way; "
                      "elsewhere in this repository first occurrences ran "
                      "0.7-2.5x of the medians. Read the whole quantile table.",
