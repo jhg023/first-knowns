@@ -1,0 +1,137 @@
+[
+ {
+  "sequence": "A052099",
+  "forms": "a(n) = smallest nonzero square with n distinct digits each occurring exactly n times",
+  "a(n)": 1000000001111111222788494845584579929858297484797725598257475249,
+  "oeis_terms": {
+   "8": 1000000001111111222788494845584579929858297484797725598257475249
+  },
+  "n": 8,
+  "settles": [
+   8
+  ],
+  "root": 31622776619252004304041017951943,
+  "digit_counts": {
+   "0": 8,
+   "1": 8,
+   "2": 8,
+   "4": 8,
+   "5": 8,
+   "7": 8,
+   "8": 8,
+   "9": 8
+  },
+  "verification": "3-way",
+  "leg1_engine": "GPU engine balanced_gpu v2: listed at distance 0 (every one of its n^2 digits counted on the device)",
+  "leg2_definition": "oracle: math.isqrt(a(n))^2 == a(n), str() has n^2 digits, n distinct, each n times; distance 0 over every n-subset of the digits",
+  "leg3_rederivation": {
+   "alternate_wheel": "the census block [31622776619252004304040000000000, 31622776619252004304041017951944) re-swept at wheel depth 8 (production 9): identical census, least term the same root",
+   "cpu_engine": "balanced_search.census over the roots [31622776619252004304041015951943, 31622776619252004304041017951943]: this root is its only term; digit counts by divmod agree"
+  },
+  "least_claim": {
+   "swept_from_root": 31622776619252004295080000000000,
+   "start_root": 31622776619252004295087479193008,
+   "swept_to_root": 31622776619252004304041017951943,
+   "roots_examined_from_start": 8953538758935,
+   "basis": "every root from ceil(sqrt(start(n))) to this one was examined in order by the GPU engine, each square judged by the census block holding it; a root it did not list was dropped only for an exhausted digit below the block's common prefix or for a residue mod 3 no digit set allows, and start(n) is the least admissible value (README)",
+   "canaries": "a(2)..a(7) rediscovered from their starts by this run",
+   "cursor_key": "A052099|line=roots-from-ceil-sqrt-start|census-blocks=1:1,2:1,3:2,4:4,5:6,6:8,7:10,8:10,9:10,10:10|census-floor=24"
+  },
+  "census_at_find": "census depth 24:24740775381 32:4146310931 40:695379304 48:0 56:0 full:369950794 | dist 1:211 2:5949 3:87382 4+:369857251",
+  "model_P_at_find": 0.8627169805599578,
+  "found_utc": "2026-11-29T15:41:29Z",
+  "label": "DISCOVERY",
+  "t": 1795966889.2760746
+ },
+ {
+  "sequence": "A052099",
+  "forms": "a(n) = smallest nonzero square with n distinct digits each occurring exactly n times",
+  "a(n)": 100000000011111111222222227697595837737953856898867385536939837636956376752596889,
+  "oeis_terms": {
+   "9": 100000000011111111222222227697595837737953856898867385536939837636956376752596889
+  },
+  "n": 9,
+  "settles": [
+   9
+  ],
+  "root": 10000000000555555561095679285806575134917,
+  "digit_counts": {
+   "0": 9,
+   "1": 9,
+   "2": 9,
+   "3": 9,
+   "5": 9,
+   "6": 9,
+   "7": 9,
+   "8": 9,
+   "9": 9
+  },
+  "verification": "3-way",
+  "leg1_engine": "GPU engine balanced_gpu v2: listed at distance 0 (every one of its n^2 digits counted on the device)",
+  "leg2_definition": "oracle: math.isqrt(a(n))^2 == a(n), str() has n^2 digits, n distinct, each n times; distance 0 over every n-subset of the digits",
+  "leg3_rederivation": {
+   "alternate_wheel": "the census block [10000000000555555561095679285800000000000, 10000000000555555561095679285806575134918) re-swept at wheel depth 8 (production 9): identical census, least term the same root",
+   "cpu_engine": "balanced_search.census over the roots [10000000000555555561095679285806573134917, 10000000000555555561095679285806575134917]: this root is its only term; digit counts by divmod agree"
+  },
+  "least_claim": {
+   "swept_from_root": 10000000000555555561095679017590000000000,
+   "start_root": 10000000000555555561095679017593449935143,
+   "swept_to_root": 10000000000555555561095679285806575134917,
+   "roots_examined_from_start": 268213125199774,
+   "basis": "every root from ceil(sqrt(start(n))) to this one was examined in order by the GPU engine, each square judged by the census block holding it; a root it did not list was dropped only for an exhausted digit below the block's common prefix or for a residue mod 3 no digit set allows, and start(n) is the least admissible value (README)",
+   "canaries": "a(2)..a(7) rediscovered from their starts by this run",
+   "cursor_key": "A052099|line=roots-from-ceil-sqrt-start|census-blocks=1:1,2:1,3:2,4:4,5:6,6:8,7:10,8:10,9:10,10:10|census-floor=24"
+  },
+  "census_at_find": "census depth 24:22225893937 32:1571815536 40:107384583 48:7071411 56:0 full:2235050 | dist 1:0 2:614 3:5850 4+:2228585",
+  "model_P_at_find": 0.9799735286015012,
+  "found_utc": "2026-11-29T15:41:38Z",
+  "label": "DISCOVERY",
+  "t": 1795966898.9789326
+ },
+ {
+  "sequence": "A052099",
+  "forms": "a(n) = smallest nonzero square with n distinct digits each occurring exactly n times",
+  "a(n)": 1000000000011111111122222222223333485646948756375954885397695978948674456796453664378784739878939556,
+  "oeis_terms": {
+   "10": 1000000000011111111122222222223333485646948756375954885397695978948674456796453664378784739878939556
+  },
+  "n": 10,
+  "settles": [
+   10
+  ],
+  "root": 31622776601859475412395706160319098990058507128666,
+  "digit_counts": {
+   "0": 10,
+   "1": 10,
+   "2": 10,
+   "3": 10,
+   "4": 10,
+   "5": 10,
+   "6": 10,
+   "7": 10,
+   "8": 10,
+   "9": 10
+  },
+  "verification": "3-way",
+  "leg1_engine": "GPU engine balanced_gpu v2: listed at distance 0 (every one of its n^2 digits counted on the device)",
+  "leg2_definition": "oracle: math.isqrt(a(n))^2 == a(n), str() has n^2 digits, n distinct, each n times; distance 0 over every n-subset of the digits",
+  "leg3_rederivation": {
+   "alternate_wheel": "the census block [31622776601859475412395706160319098990050000000000, 31622776601859475412395706160319098990058507128667) re-swept at wheel depth 8 (production 9): identical census, least term the same root",
+   "cpu_engine": "balanced_search.census over the roots [31622776601859475412395706160319098990058505128666, 31622776601859475412395706160319098990058507128666]: this root is its only term; digit counts by divmod agree"
+  },
+  "least_claim": {
+   "swept_from_root": 31622776601859475412395706160319096581770000000000,
+   "start_root": 31622776601859475412395706160319096581770547004140,
+   "swept_to_root": 31622776601859475412395706160319098990058507128666,
+   "roots_examined_from_start": 2408287960124526,
+   "basis": "every root from ceil(sqrt(start(n))) to this one was examined in order by the GPU engine, each square judged by the census block holding it; a root it did not list was dropped only for an exhausted digit below the block's common prefix or for a residue mod 3 no digit set allows, and start(n) is the least admissible value (README)",
+   "canaries": "a(2)..a(7) rediscovered from their starts by this run",
+   "cursor_key": "A052099|line=roots-from-ceil-sqrt-start|census-blocks=1:1,2:1,3:2,4:4,5:6,6:8,7:10,8:10,9:10,10:10|census-floor=24"
+  },
+  "census_at_find": "census depth 24:31586656339 32:1820845755 40:104969408 48:6049566 56:347690 full:63800 | dist 1:0 2:151 3:532 4+:63116",
+  "model_P_at_find": 0.9578588186540011,
+  "found_utc": "2026-11-29T15:41:52Z",
+  "label": "DISCOVERY",
+  "t": 1795966912.4389772
+ }
+]
