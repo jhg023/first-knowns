@@ -64,7 +64,7 @@ _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))
 MODEL_FILE = str(_pathlib.Path(__file__).with_name("model_results.json"))
 from huntlib import checkpoint as _ckpt  # noqa: E402
 from huntlib import evidence as _evid  # noqa: E402
-from huntlib.hlog import log, census_str, Heartbeat  # noqa: E402
+from huntlib.hlog import log, census_str, Heartbeat, fmt_odds  # noqa: E402
 from huntlib import shutdown as _shutdown  # noqa: E402
 from huntlib.primes import factor_witness  # noqa: E402
 
@@ -626,7 +626,7 @@ def hunt(args):
         if o is not None:
             target, pnow, logc = o
             haz = math.exp(logc) / math.log(max(pos, 3)) ** target * rate * 3600.0
-            odds = f"P(a({target}) by now) {pnow:.0%} (+{haz:.1%}/h)  "
+            odds = f"P(a({target}) by now) {fmt_odds(pnow)} (+{fmt_odds(haz)}/h)  "
         if rate > 0:
             eta_s = (cap - pos) / rate
             eta = (f"ETA {eta_s/3600.0:.1f}h "

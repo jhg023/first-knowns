@@ -66,7 +66,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
-from huntlib.hlog import log, banner, Heartbeat               # noqa: E402
+from huntlib.hlog import log, banner, Heartbeat, fmt_odds  # noqa: E402
 from huntlib.hostcost import HostCost                         # noqa: E402
 from huntlib import checkpoint, evidence, hostcost, shutdown  # noqa: E402
 from huntlib.rungs import Ladder, LiveLadder                  # noqa: E402
@@ -626,7 +626,7 @@ class Campaign:
                                           f"{v})"),
             f"{L.N} digits, {k} distinct each {n} times; "
             f"{r - ref.root_lo(L):,} roots from the start of its line (model P "
-            f"{100 * (p_model or 0):.0f}% by then)",
+            f"{fmt_odds(p_model or 0)} by then)",
             "verified 3-way: the device's digit counts; the oracle (str); an "
             "alternate-wheel GPU re-sweep and the CPU engine",
             "evidence: " + ", ".join(f"evidence/{nm}" for _o, nm in recs)])
@@ -733,7 +733,7 @@ class Campaign:
             bits.append(slow)
         p = self.odds()
         if p is not None:
-            bits.append(f"P(a({n}) by now) {100 * p:.0f}%")
+            bits.append(f"P(a({n}) by now) {fmt_odds(p)}")
         bits.append(self.next_str(L, n, k, max(pos, 0), rate))
         s = " | ".join(bits)
         stall = self.hb.stalled() if self.hb else None

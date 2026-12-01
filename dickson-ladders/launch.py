@@ -74,7 +74,7 @@ from huntlib import pool as _hpool                            # noqa: E402
 from huntlib.checkpoint import CheckpointCorrupt              # noqa: E402
 from huntlib.gpu import device_report as _device_report       # noqa: E402
 from huntlib.gpu import nbytes_of as _nbytes_of               # noqa: E402
-from huntlib.hlog import log, census_str, Heartbeat           # noqa: E402
+from huntlib.hlog import log, census_str, Heartbeat, fmt_odds  # noqa: E402
 from huntlib import shutdown as _shutdown                     # noqa: E402
 from huntlib.primes import (factor_witness, mr_is_prime,      # noqa: E402
                             sprp_base2)
@@ -1060,7 +1060,7 @@ def production(args):
         odds = ""
         if logC is not None and expected_count is not None:
             E = expected_count(fr + 1, pos, logC)
-            odds = f"P(a{fr+1} by now) {1-math.exp(-E):.0%}  "
+            odds = f"P(a{fr+1} by now) {fmt_odds(1-math.exp(-E))}  "
         nr = next_rung(pos)
         rung = ""
         if nr is not None:

@@ -79,7 +79,7 @@ from huntlib import pool as _pool                               # noqa: E402
 from huntlib import shutdown as _shutdown                       # noqa: E402
 from huntlib.checkpoint import CheckpointCorrupt, CursorRefused  # noqa: E402
 from huntlib.gpu import device_report                           # noqa: E402
-from huntlib.hlog import Heartbeat, banner, census_str, log     # noqa: E402
+from huntlib.hlog import Heartbeat, banner, census_str, log, fmt_odds  # noqa: E402
 from huntlib.rungs import Ladder                                # noqa: E402
 import ap_model                                                 # noqa: E402
 import ap_reference as ref                                      # noqa: E402
@@ -578,7 +578,7 @@ def production(args):
                 f"surv {int(c['survivors']):,}",
                 census_str(c.get("census"), DEPTH_FLOOR, max(DEPTH_FLOOR, nn - 1)),
                 f"finds {int(c['hits'])}",
-                f"P(a({nn}) by now) {_odds(nn, pos):.0%}",
+                f"P(a({nn}) by now) {fmt_odds(_odds(nn, pos))}",
                 lad.status_str(pos, fr, rate, only_term=nn)]
         st = hb.stalled()
         if st:
@@ -846,7 +846,7 @@ def status(q2=Q2_CAMPAIGN):
     print(f"  survivors    {int(c['survivors']):,}   finds {int(c['hits'])}")
     print(f"  {census_str(c.get('census'), DEPTH_FLOOR, max(DEPTH_FLOOR, n - 1))}")
     print(f"  best chain   {int(c['best_depth'])} at p1 = {int(c['best_p'])}")
-    print(f"  model        P(a({n}) by now) = {_odds(n, pos):.1%}")
+    print(f"  model        P(a({n}) by now) = {fmt_odds(_odds(n, pos))}")
     print(f"  {lad.status_str(pos, fr, None, only_term=n)}")
     for r, v in sorted((int(k), v) for k, v in (c.get("found") or {}).items()):
         print(f"  FOUND        a({r}) = {v:,}")

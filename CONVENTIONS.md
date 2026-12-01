@@ -406,7 +406,13 @@ stop being progress markers and leave the ladder, which renumbers around
 what is left; the find logs a `[RUNG]` line saying which rungs retired and
 what the ladder now aims at. The live odds in `[STATUS]` follow the same
 rule — they are always `P(a(next open term) by now)`, never the odds for
-something already in the evidence directory. Getting this wrong is quiet
+something already in the evidence directory. They print as a percentage
+with two decimals (`P(a(14) by now) 0.03%`), always through
+`huntlib.hlog.fmt_odds`, in every project, and so does any other live
+model probability a log line or `--status` shows (owner directive
+2026-12-01). A rung's or crossing's own name (`the model's 25% point`) is
+a label and stays whole. A drill reads the odds back with
+`hlog.odds_in`, never by matching one rendering of them. Getting this wrong is quiet
 and lasts for hours: dickson-ladders found a(12) at k = 5.51e19 and then
 kept telling the operator `next a(12) P90 at 9.51e+19` while it hunted
 a(13), pointing at a depth that had stopped meaning anything the moment

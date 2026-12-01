@@ -71,7 +71,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
-from huntlib.hlog import log, banner, Heartbeat               # noqa: E402
+from huntlib.hlog import log, banner, Heartbeat, fmt_odds  # noqa: E402
 from huntlib.hostcost import HostCost                         # noqa: E402
 from huntlib import checkpoint, evidence, hostcost, shutdown  # noqa: E402
 from huntlib import pool as hpool                             # noqa: E402
@@ -561,7 +561,7 @@ class Campaign:
             bits.append(slow)
         if tail:
             p = 1.0 - math.exp(-max(pos - cur0, 0) / 2.0 * tail)
-            bits.append(f"P(a({n + 1}) by now) {100 * p:.0f}%")
+            bits.append(f"P(a({n + 1}) by now) {fmt_odds(p)}")
         nxt = lad.next_rung(pos, n)
         if nxt and rate > 0:
             # the measured rate law's clock from here to the rung, scaled

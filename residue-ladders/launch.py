@@ -75,7 +75,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
-from huntlib.hlog import log, banner, Heartbeat, census_str   # noqa: E402
+from huntlib.hlog import log, banner, Heartbeat, census_str, fmt_odds  # noqa: E402
 from huntlib.hostcost import HostCost                         # noqa: E402
 from huntlib import checkpoint, evidence, hostcost, shutdown  # noqa: E402
 from huntlib import primes as hprimes                         # noqa: E402
@@ -546,7 +546,7 @@ class Campaign:
             bits.append(slow)
         if f >= len(self.known):
             pr = model.odds(self.power, f + 1, self.since(), pos)
-            bits.append(f"P(a({f + 1}) by now) {100 * pr:.0f}%")
+            bits.append(f"P(a({f + 1}) by now) {fmt_odds(pr)}")
         bits.append(self.ladder().status_str(pos, f, rate))
         s = " | ".join(bits)
         stall = self.hb.stalled() if self.hb else None

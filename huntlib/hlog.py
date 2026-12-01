@@ -5,8 +5,9 @@ Tag taxonomy (used by all projects; keep log lines plain ASCII):
     STAGE        a phase of the campaign begins or ends
     STATUS       the 30-second heartbeat: position, rate, survivors, the
                  CENSUS COUNTS per run length (census_str), finds, live
-                 odds, next rung + ETA -- emitted by Heartbeat on its own
-                 thread, on the wall clock, whatever the main loop is doing
+                 odds (fmt_odds: a percentage to two decimals), next rung
+                 + ETA -- emitted by Heartbeat on its own thread, on the
+                 wall clock, whatever the main loop is doing
     MILESTONE    a power-of-ten boundary or a model-odds quartile crossed
     RUNG         a rung of the progress ladder passed
     CANARY-GOLD  an expected rediscovery confirmed (the stream is honest)
@@ -48,6 +49,33 @@ def banner(tag, lines):
     for ln in lines:
         log(tag, ln)
     log(tag, "=" * 60)
+
+
+def fmt_odds(p):
+    """A model probability as every log line a person reads prints it: a
+    percentage with TWO decimals -- `P(a(14) by now) 0.03%`, `41.27%` --
+    in every project (owner directive 2026-12-01).  The one place the
+    format lives, so no launcher rounds a live probability to a whole
+    percent of its own."""
+    return f"{100.0 * float(p):.2f}%"
+
+
+def odds_in(line, label):
+    """The percentage a log line prints right after `label`, as a float
+    (`... under the claim) = 0.00%` gives 0.0), or None when the label, or
+    a number and a `%` after it, is missing.  A drill reads the odds back
+    with this rather than by matching one rendering of them."""
+    i = line.find(label)
+    if i < 0:
+        return None
+    rest = line[i + len(label):].lstrip()
+    j = rest.find("%")
+    if j <= 0:
+        return None
+    try:
+        return float(rest[:j])
+    except ValueError:
+        return None
 
 
 def census_str(counts, lo, hi):

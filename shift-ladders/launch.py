@@ -83,7 +83,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from huntlib import certificate, checkpoint, drills, evidence   # noqa: E402
 from huntlib import shutdown                                    # noqa: E402
 from huntlib.gpu import device_report                           # noqa: E402
-from huntlib.hlog import Heartbeat, banner, census_str, log     # noqa: E402
+from huntlib.hlog import Heartbeat, banner, census_str, log, fmt_odds  # noqa: E402
 from huntlib.primes import factor_witness, mr_is_prime          # noqa: E402
 from huntlib.rungs import Ladder, LiveLadder, eta_str           # noqa: E402
 
@@ -399,7 +399,7 @@ class Campaign:
             p = model.p_by(self.filter_n(), self.b,
                            model.floor_for(self.filter_n(), self.b,
                                            self.frontier_m()), m)
-            parts.append(f"P(a({self.filter_n()}) by now) = {100 * p:.0f}%")
+            parts.append(f"P(a({self.filter_n()}) by now) = {fmt_odds(p)}")
         stall = self.hb.stalled()
         if stall:
             parts.append(f"-- no segment closed since the last status: "

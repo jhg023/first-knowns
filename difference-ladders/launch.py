@@ -102,7 +102,7 @@ from huntlib import hostcost                                    # noqa: E402
 from huntlib import pool as _pool                               # noqa: E402
 from huntlib import shutdown                                    # noqa: E402
 from huntlib.gpu import device_report                           # noqa: E402
-from huntlib.hlog import Heartbeat, banner, census_str, log     # noqa: E402
+from huntlib.hlog import Heartbeat, banner, census_str, log, fmt_odds, odds_in  # noqa: E402
 from huntlib.hostcost import HostCost                           # noqa: E402
 from huntlib.primes import (MR_VALID_BELOW, factor_witness,     # noqa: E402
                             mr_is_prime, sprp_base2)
@@ -1196,7 +1196,7 @@ class Campaign:
             nf = self.frontier() + 1
             p = model.p_by(self.fam, nf,
                            model.floor_for(self.fam, nf, self.frontier_k()), cov)
-            parts.append(f"P(a({nf}) under the claim) = {100 * p:.0f}%")
+            parts.append(f"P(a({nf}) under the claim) = {fmt_odds(p)}")
         slow = self.hc.status()
         if slow:
             parts.append(slow)
@@ -2573,7 +2573,9 @@ def _campaign_wiring_drill(fam):
         nf = c.frontier() + 1
         if f"pool {w}" not in line or "HOST-BOUND" in line:
             return False, f"WIRING FAIL: status line pool fragment: {line}"
-        if (f"P(a({nf}) under the claim) = 0%" not in line
+        # coverage has not moved: the odds read 0 to the whole percent
+        p_read = odds_in(line, f"P(a({nf}) under the claim) = ")
+        if (p_read is None or p_read >= 0.5
                 or f"next a({nf})" not in line):
             return False, f"WIRING FAIL: the status line reads the rungs off progress: {line}"
         c.pool.shutdown(wait=True, cancel_futures=True)
