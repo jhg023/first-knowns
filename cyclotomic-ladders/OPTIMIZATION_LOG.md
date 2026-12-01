@@ -668,3 +668,72 @@ CYL-010 puts the forced-class overlap at 1/3984 and defers it), and a
 certificate route for the out-of-run cyclotomic values at n = 66, 78 and
 88 cheaper than a 65–70-digit factorization (CYL-003 proves one for
 Phi_13 and Phi_26 at n = 78 from the run's own factors).
+
+---
+
+## A072942 past index 99 (2026-11-30) — there is no last term
+
+**What was wrong.** The repository-wide audit for CLAUDE.md 5b found that
+`--family A072942` walked only `TARGETS`, the a-file's ten question marks
+at or below `INDEX_TOP` = 99. Once they closed (about 30 days of clock from
+the pause) the launcher logged "no open index ... is left in TARGETS:
+nothing to hunt" and returned. Every index from 100 up is unpublished.
+`NRES_MAX = 128` would have capped any extension at index 128 (an index n
+kills up to n residues a prime).
+
+**The order, priced first** (`cyclotomic_model.clock_weight`, CPU only,
+0.2–0.5 s an index). From 100 to 512 the clock weights span 10⁻¹⁷ to 10⁴
+days and beyond, calibrated on a(90) = 11 days:
+- **cheap:** about 320 of 413 indices are under a day, led by the prime
+  indices, whose term x needs only x − 1 and Φ_n(x) prime;
+- **dear:** about 10 take 1–365 days (a(108) 39 d, a(126) 102 d,
+  a(140) 505 d, …), three take 1–10 years, and 8 take 10–100 years;
+- **unpriced:** the rest, including 30 highly composite indices (180, 210,
+  240, …, 510) whose median is past the model's top.
+
+Ascending order would stall at a(108) and then a(120) (about 10⁹ days),
+so the campaign takes the model's order cheapest-first. The order is frozen
+in model_results.json as `beyond_order`, beside TARGETS, so a resume walks
+the same order.
+
+**Where the cap now binds.** With `NRES_MAX = 512` the indices to 512 that
+each take under ten years add up to ~13 years of clock before only
+decades-long indices remain: a cap nobody runs a campaign to. Its cost:
+once the cheap indices to 512 are done (weeks), the campaign spends years
+on the dear ones while cheap ones above 512 wait. A wider list is the
+lever if that day comes. It also needs the Fermat-stage degree cap below
+(already in) and a host pool sized for degree-500 forms.
+
+**What changed.**
+- `cyclotomic_search.NRES_MAX` 128 → 512. Engines size their list from the
+  primes they hold, so no engine to index 99 changes: every fingerprint is
+  identical. A070737's last filter moves from 20 to 40, and
+  `CEILING`'s refusal moves with it.
+- `cyclotomic_gpu.PRP_DEG_MAX = 96`: the device Fermat stage takes only
+  forms to degree 96, which is every form an engine to index 99 can put
+  there (Φ_97 is the largest). A prime index past 100 leaves its Φ_n
+  (degree n − 1, hundreds of limbs, an unrolled Horner chain nobody has
+  compiled) to the host. A coefficient outside {−1, 0, 1} is excluded too,
+  as a guard: Φ_105, the first such, has eight divisors, so it is never
+  among an index's six leading forms.
+- `launch.next_target` walks TARGETS, then `beyond_order`. The launcher's
+  stop names the engine's ceiling, which is reached only when every index
+  to 512 is settled. `cyclotomic_model.beyond_order` and
+  `add_beyond_order` (which adds the key without restating the file's
+  predictions, stated before the runs; the rest of the file was checked
+  unchanged as JSON after the add, 202 s).
+- **Gates.**
+  - G12 checks the stored order covers 100..512 once, cheapest-first with
+    the unpriced last, and re-derives 13 of its weights.
+  - G9 gains a parity window at index 131: sieve depth 8192, where 5503,
+    6551 and 8123, past MASK_BITS, each kill 131 residues, so the tail reads
+    a 144-slot list. GPU == CPU there on 37,851 survivors. A scratch check
+    at index 109 matched on 161,771 more, with the stage taking only Φ_1.
+  - The promotion drill now requires next_target, with TARGETS closed, to
+    walk all 413 indices to 512 and only then return None.
+
+**Gates.** Before: `--selftest` 57/57 in 230 s, `score.py` SCORE
+16,780,690,949,439 (15 fingerprints). After: 57/57 in 231 s; `score.py`
+every fingerprint identical, SCORE 16,297,705,524,566 (−2.9%, noise).
+`python cyclotomic_model.py`, the full writer, now also derives
+`beyond_order` (about 200 s more); run it in the background.

@@ -106,12 +106,18 @@ K_CEIL = _ceiling.K_CEIL
 # (a compile-time loop bound, read only for the rare prime past the mask
 # whose mask bit is set), and a prime can kill up to maxkills(F, n) = the
 # sum of (p - 1) over the sieved forms, so the last index is the largest n
-# whose proved bound fits (G10 pins the constants to each other): 13 on
-# A216666 (225), 27 on A216668 (237).  Twice cyclotomic-ladders' 128,
-# because A216666's day-long filter n = 11 has a bound of 149 and A216668's
-# n = 24 one of 237; the engine sizes its list from the primes it actually
-# holds, so the bound is the guarantee and not the cost.
-NRES_MAX = 256
+# whose proved bound fits (G10 pins the constants to each other): 15 on
+# A216666 (313), 30 on A216668 (343).  The engine sizes its list from the
+# primes it actually holds, so the bound is the guarantee and not the cost:
+# raising it changes no engine below the old bound.  It was 256 (13 and 27)
+# until 2026-11-30, which put A216668's NEXT find past it -- a(24) settles
+# through 27 and promotes to n = 28, where p = 107 adds 106 kills -- and the
+# promotion raised (CLAUDE.md 5b, "There is no last term").  352 holds
+# filters 28..30; the next bound, 469 at n = 31 (p = 127), is reached only
+# after a(28), whose model median is ~116 years past a(24) at the n = 24
+# rate (OPTIMIZATION_LOG.md, "The residue list past a(24)"), and a filter
+# past it stops the campaign cleanly (launch.py, `at_ceiling`).
+NRES_MAX = 352
 
 # THE LAST INDEX ANY RUN IS READ TO: a run that reaches it HALTS the
 # campaign (a run of 40 would be a value of thousands of digits prime at

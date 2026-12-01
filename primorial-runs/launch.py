@@ -44,13 +44,15 @@ primes from 2 to the depth are classified one at a time on the host
 like any other, before the first launch.  The checkpoint records which
 filter's zone is done (`zone_n`), so a resume does not count it twice.
 
-INDEFINITE BY DEFAULT (CONVENTIONS.md).  With no arguments this runs until
-the engine ceiling on p (huntlib's K_CEIL = 1e40) or until the lowest open
-index passes runs_search.n_max -- the last index whose shift stays under
-the MEASURED ceiling on the values (V_CEIL), past which a discovery could
-not be certified.  The proof crossing -- where classification stops being a
-proof -- is 3.317e24 less the largest shift, which on the squared families
-is the bottom of the line: a [MILESTONE], never a stop.
+INDEFINITE BY DEFAULT (CONVENTIONS.md), WITH NO LAST TERM (CLAUDE.md 5b).
+With no arguments this runs until the engine ceiling on p (huntlib's
+K_CEIL = 1e40).  Two heights on the way are [MILESTONE]s, never stops: the
+proof crossing -- where classification stops being a proof -- 3.317e24 less
+the largest shift, which on the squared families is the bottom of the line;
+and runs_search.n_max, the last index whose shift stays under the MEASURED
+ceiling on the values (V_CEIL), past which a find's values are proved if
+the bounded certificate search lands and recorded UNPROVED otherwise.  (It
+was a stop until 2026-11-30, about 6-9 years out on A257467 and A258035.)
 
 TWO CURSORS, BECAUSE COVERAGE IS COARSER THAN WORK (CONVENTIONS.md).  The
 candidates of a segment come out in wheel order, so nothing in a segment is
@@ -459,6 +461,12 @@ class Campaign:
                            else max(ref.KNOWN[self.fam]))
         self._stop_n = (int(args.stop_n) if getattr(args, "stop_n", None)
                         else None)
+        # DRILLS ONLY: a lower stand-in for the last index whose values the
+        # certificate search is measured to reach (runs_search.n_max), so
+        # the drill shows the hunt going on past it on published ground.
+        self._v_top = (int(args.v_top) if getattr(args, "v_top", None)
+                       else None)
+        self._vceil_logged = None
         self.key = config_key(self.fam)
         self.ckpt = ckpt or ckpt_path(self.fam)
         self.cursor = cursor or _POLICIES[self.fam]
@@ -566,15 +574,20 @@ class Campaign:
         return tuple(sorted(int(n) for n in self.found if int(n) > f))
 
     def open_indices(self, count=3):
-        """The next `count` unsettled indices from the filter up, none past
-        the last index a discovery could be certified at."""
+        """The next `count` unsettled indices from the filter up (there is
+        no last one: CLAUDE.md 5b)."""
         s, out, n = self.settled(), [], self.filter_n()
-        top = cpu.n_max(self.fam)
-        while len(out) < count and n <= top:
+        while len(out) < count:
             if n not in s:
                 out.append(n)
             n += 1
         return out
+
+    def n_cert(self):
+        """The last index whose values the certificate search is measured
+        to reach (runs_search.n_max), or a drill's lower stand-in."""
+        top = cpu.n_max(self.fam)
+        return top if self._v_top is None else min(top, self._v_top)
 
     def filter_n(self):
         return self.frontier() + 1
@@ -1154,18 +1167,25 @@ class Campaign:
             cap = self.run_cap()
             forms = filter_forms(self.fam, self.filter_n())
             while self.swept_k() < target and not stop_now:
+                if self.filter_n() > self.n_cert() and \
+                        self._vceil_logged is None:
+                    # NOT A STOP (CLAUDE.md 5b): like the proof crossing, a
+                    # height past which a find's proof gets harder, never
+                    # one where the hunt ends; logged once a campaign
+                    self._vceil_logged = self.filter_n()
+                    log("MILESTONE",
+                        f"the lowest open index of {self.oeis}, "
+                        f"{self.filter_n()}, is past n = {self.n_cert()}, the "
+                        f"last whose shift stays under the measured ceiling "
+                        f"on the values ({cpu.V_CEIL:.4g}): the hunt goes on, "
+                        f"and a discovery's values past it are each proved "
+                        f"if the bounded certificate search lands, else "
+                        f"recorded UNPROVED in its evidence (strong probable "
+                        f"primes to thirteen bases and BPSW) for a general "
+                        f"prover")
                 if self._stop_n is not None and self.filter_n() >= self._stop_n:
                     log("STAGE", f"drill bound: this drill campaign stops "
                                  f"before the filter for a({self.filter_n()})")
-                    break
-                if self.filter_n() > cpu.n_max(self.fam):
-                    log("STAGE",
-                        f"the lowest open index of {self.oeis}, "
-                        f"{self.filter_n()}, is past n = "
-                        f"{cpu.n_max(self.fam)}, the last whose shift stays "
-                        f"under the measured ceiling on the values "
-                        f"({cpu.V_CEIL:.4g}): a discovery there could not be "
-                        f"certified, so the campaign ends here")
                     break
                 j1 = self.segment_end()
                 if j1 <= self.j:
@@ -1684,7 +1704,8 @@ def _args_for(fam, **over):
     a = _A()
     d = dict(family=fam, fresh=False, to=None, stop_on_discovery=False,
              heartbeat=30.0, gpu_yield_ms=0.0, status=False, selftest=False,
-             workers=1, worker_ramp=WORKER_RAMP_S, start_n=None, stop_n=None)
+             workers=1, worker_ramp=WORKER_RAMP_S, start_n=None, stop_n=None,
+             v_top=None)
     d.update(over)
     for k, v in d.items():
         setattr(a, k, v)
@@ -2114,13 +2135,19 @@ def _rediscovery_run_drill(fam):
     if n0 + 2 > open_n(fam):
         return False, f"RERUN FAIL: {fam}'s drill would reach the open index"
     early = want[str(n0 + 1)] < want[str(n0)]
-    args = _args_for(fam, start_n=n0, stop_n=n0 + 2,
+    # v_top: the last certifiable index stood in BELOW the opening filter,
+    # so the whole run is past it -- which used to end the campaign before
+    # it swept anything, and must now be a [MILESTONE] the hunt goes past
+    args = _args_for(fam, start_n=n0, stop_n=n0 + 2, v_top=n0 - 1,
                      to=max(want.values()) + 10 ** 7, heartbeat=3600.0)
     c = Campaign(args, ckpt=path, cursor=_POLICIES[fam].at(path), evid=evid)
     rc = c.run()
     found = {k: int(v) for k, v in c.found.items()}
     if rc != 0 or found != want:
         return False, f"RERUN FAIL: {fam} from index {n0} found {c.found}, published {want}"
+    if c._vceil_logged is None:
+        return False, (f"RERUN FAIL: past the stand-in value ceiling (n = "
+                       f"{n0 - 1}) the run logged no milestone")
     if c.discoveries != 2 or c.filter_n() != n0 + 2:
         return False, f"RERUN FAIL: {c.discoveries} discoveries, filter {c.filter_n()}"
     for n in (n0, n0 + 1):
@@ -2158,7 +2185,9 @@ def _rediscovery_run_drill(fam):
              f"a({n0}) = {want[str(n0)]:,}, promoted itself carrying the "
              f"line, and found a({n0 + 1}) = {want[str(n0 + 1)]:,}")
     return True, (f"rediscovery run ok: Campaign.run, opened at index {n0} of "
-                  f"{fam} from the bottom of the line on scratch files, found "
+                  f"{fam} from the bottom of the line on scratch files, past "
+                  f"a stand-in last certifiable index (n = {n0 - 1}: a "
+                  f"[MILESTONE], not a stop -- there is no last term), found "
                   f"{order}, then stopped before the filter of a({n0 + 2}); "
                   f"each evidence file is named and keyed by the OEIS index, "
                   f"carries its exact run and its stopper's witness, and "

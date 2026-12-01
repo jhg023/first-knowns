@@ -823,6 +823,12 @@ class Campaign:
         self._rider_top = (int(drill_n) if drill_n else rider_known_top())
         self._stop_n = (int(args.stop_n) if getattr(args, "stop_n", None)
                         else None)
+        # DRILLS ONLY: a lower stand-in for the engine's last expressible
+        # filter (difference_search.n_max), so the ceiling stop is drilled
+        # on published ground.
+        self._ceil_n = (int(args.ceil_n) if getattr(args, "ceil_n", None)
+                        else None)
+        self.at_ceiling = False
         self.key = config_key(self.fam)
         self.ckpt = ckpt or ckpt_path(self.fam)
         self.cursor = cursor or policy(self.fam)
@@ -866,8 +872,18 @@ class Campaign:
         self._load_kind = None
         self._stored_units = (0, 0)
         self.loaded = self.load()
-        self.eng = self._build_engine(self.filter_n())
-        if self._stored_n is not None and self._stored_n != self.filter_n():
+        # THE ENGINE'S CEILING (CLAUDE.md 5b): a checkpoint whose finds put
+        # the filter past the last one the engine can express is resumed
+        # as a STOP -- the engine is rebuilt at the stored filter, so every
+        # reader of the state sees the cursor it wrote, and run() says so
+        # and sweeps nothing (no promotion that raises, no re-found term).
+        self.at_ceiling = self.filter_n() > self.n_top()
+        self.eng = self._build_engine(
+            self.filter_n() if not self.at_ceiling
+            else (self._stored_n or self.n_top()))
+        if self.at_ceiling:
+            pass
+        elif self._stored_n is not None and self._stored_n != self.filter_n():
             raise ValueError(
                 f"{self.ckpt} holds a cursor for filter n = {self._stored_n} "
                 f"but this campaign's filter is n = {self.filter_n()}: "
@@ -948,6 +964,25 @@ class Campaign:
         if low is not None:
             n = min(n, low - 1)
         return n
+
+    def n_top(self):
+        """The last filter the engine can express (difference_search.n_max:
+        the residue list), or a drill's lower stand-in."""
+        top = cpu.n_max(self.fam)
+        return top if self._ceil_n is None else min(top, self._ceil_n)
+
+    def ceiling_why(self):
+        n = self.filter_n()
+        mk = ref.maxkills(self.fam, n)
+        return (f"the engine's ceiling: {self.oeis}'s next filter, n = {n}, "
+                f"is past n = {self.n_top()}, the last the GPU tail's residue "
+                f"list expresses "
+                + (f"({mk} kills a prime against NRES_MAX = {gpu.NRES_MAX})"
+                   if mk > gpu.NRES_MAX else "(a drill's stand-in ceiling)")
+                + f"; every find is evidenced "
+                f"and in the checkpoint, a({self.frontier() + 1}) is open, and "
+                f"a wider record is the next engine version (README, \"The "
+                f"ceiling\")")
 
     def x_start(self):
         """The floor of THIS filter's sweep: the frontier term (inclusive),
@@ -1311,6 +1346,15 @@ class Campaign:
                 f"a({self.frontier() + 1}) of {self.oeis}")
             self.mark_boundary()
             return False
+        if self.filter_n() > self.n_top():
+            # THE ENGINE'S CEILING: no promotion past the last expressible
+            # filter.  The engine and the cursor stay as they are, so the
+            # find just made reaches the checkpoint under the filter that
+            # swept it, and run() ends the campaign on it.
+            self.at_ceiling = True
+            self.pending = []
+            self.mark_boundary()
+            return False
         self.cover_x = int(old_boundary_x)
         self.eng = self._build_engine(self.filter_n())
         self.key = config_key(self.fam)
@@ -1506,6 +1550,10 @@ class Campaign:
 
     # ---------------------------------------------------------------- loop
     def run(self):
+        if self.at_ceiling:
+            log("STAGE", f"campaign {self.key}: nothing swept -- "
+                         f"{self.ceiling_why()}")
+            return 0
         target = int(self.args.to or cpu.k_ceil(self.filter_n(), self.fam))
         log("STAGE", f"campaign {self.key}")
         log("STAGE", device_report(self.eng.bytes_held()))
@@ -1554,7 +1602,8 @@ class Campaign:
                 stop_now = bool(self.args.stop_on_discovery)
                 self.save()
             task = filter_conditions(self.fam, self.filter_n())
-            while self.swept_k() < target and not stop_now:
+            while self.swept_k() < target and not stop_now \
+                    and not self.at_ceiling:
                 if self._stop_n is not None and self.filter_n() >= self._stop_n:
                     log("STAGE", f"drill bound: this drill campaign stops "
                                  f"before the filter for a({self.filter_n()})")
@@ -1641,6 +1690,8 @@ class Campaign:
             if self.pool is not None:
                 self.pool.shutdown(wait=False, cancel_futures=True)
         landed = self.save()
+        if self.at_ceiling:
+            log("STAGE", f"stopped: {self.ceiling_why()}")
         log("STAGE", f"campaign stopped at {self.term} = {self.swept_k():,} "
                      f"({self.discoveries} find(s) this campaign; checkpoint "
                      f"{'written' if landed else 'DEFERRED -- held open'})")
@@ -2179,7 +2230,8 @@ def _args_for(fam, **over):
     a = _A()
     d = dict(family=fam, fresh=False, to=None, stop_on_discovery=False,
              heartbeat=30.0, gpu_yield_ms=0.0, status=False, selftest=False,
-             workers=1, worker_ramp=WORKER_RAMP_S, start_n=None, stop_n=None)
+             workers=1, worker_ramp=WORKER_RAMP_S, start_n=None, stop_n=None,
+             ceil_n=None)
     d.update(over)
     for k, v in d.items():
         setattr(a, k, v)
@@ -2653,6 +2705,50 @@ def _rediscovery_run_drill(fam):
                   f"{dict(sorted(c.census.items()))})")
 
 
+def _ceiling_stop_drill():
+    """THE ENGINE'S CEILING IS A STOP, NOT A CRASH (CLAUDE.md 5b): a find
+    that moves the filter past the last one the engine expresses ends the
+    campaign with the find in the checkpoint, and a resume says so and
+    sweeps nothing -- where the promotion used to raise before the post-find
+    save, so a restart re-found the term and raised again.  On published
+    ground with a stand-in ceiling (ceil_n = DRILL_N): A216668 opened at
+    a(DRILL_N), the find the sweep makes there injected, the promotion run.
+    No line is swept."""
+    import tempfile
+    fam = "A216668"
+    n0 = DRILL_N[fam]
+    tmp = tempfile.mkdtemp(prefix="diff-ceil-")
+    path = str(pathlib.Path(tmp) / "c.json")
+    args = _args_for(fam, start_n=n0, stop_n=n0 + 2, ceil_n=n0)
+    c = Campaign(args, ckpt=path, cursor=policy(fam).at(path))
+    if c.at_ceiling or c.eng.n != n0:
+        return False, f"CEILING STOP FAIL: opened at a({n0}) already stopped"
+    x = int(ref.KNOWN[fam][n0])
+    c.found[str(n0)] = x
+    c.follow_frontier(c.boundary * c.eng.W)
+    if not c.at_ceiling or c.eng.n != n0:
+        return False, (f"CEILING STOP FAIL: the find of a({n0}) promoted to "
+                       f"filter {c.eng.n} past the stand-in ceiling")
+    c.save()
+    c2 = Campaign(args, ckpt=path, cursor=policy(fam).at(path))
+    j0 = c2.j
+    if not c2.at_ceiling or c2.found != {str(n0): x} or c2.eng.n != n0:
+        return False, (f"CEILING STOP FAIL: the resume holds {c2.found} at "
+                       f"filter {c2.eng.n}, at_ceiling {c2.at_ceiling}")
+    if c2.run() != 0 or c2.j != j0 or c2.discoveries != 0:
+        return False, "CEILING STOP FAIL: the resumed campaign swept"
+    nm = cpu.n_max(fam)
+    if nm != 30 or ref.maxkills(fam, 28) > gpu.NRES_MAX:
+        return False, (f"CEILING STOP FAIL: {fam}'s last filter is {nm}; "
+                       f"n = 28 (p = 107) must be expressible")
+    return True, (f"ceiling stop ok: with the ceiling at n = {n0}, the find "
+                  f"of A216668 a({n0}) does not promote -- it reaches the "
+                  f"checkpoint under the filter that swept it, and a resume "
+                  f"stops at once naming the ceiling and sweeps nothing; the "
+                  f"real last filter is n = {nm} (NRES_MAX = {gpu.NRES_MAX}), "
+                  f"past a(24)'s promotion to n = 28")
+
+
 def _zone_drill():
     """The exception zone can hold terms, and the host finds them: A216666's
     a(1)..a(5) lie in [1, 8192] -- the host's walk at n = 5 finds 6524
@@ -2858,7 +2954,8 @@ def selftest(fam="A216666"):
         rows.append(d)
     rows.append(hostcost.drill())
     rows.append(_other_cursors_drill())
-    for d in (_ceiling_drill, _zone_drill, _canary_hunt, _protocol_drill,
+    for d in (_ceiling_drill, _ceiling_stop_drill, _zone_drill, _canary_hunt,
+              _protocol_drill,
               _certificate_drill, _resume_drill, _promotion_drill,
               _classification_drill, _stop_on_discovery_drill,
               _families_stay_apart, _rider_drill, _rider_campaign_drill,

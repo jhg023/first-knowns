@@ -134,8 +134,9 @@ Fermat stage's arithmetic, which forms (b+1)^p − b^p as two powers by
 repeated multiplication truncated to the value's limbs and takes their
 difference modulo 2^(32·limbs) — exact, because truncation is a ring map
 and the difference fits — at 2 to 65 limbs (G23 pins it to Python's pow at
-every limb count, the ceiling's included); a residue list of 256 slots in
-the tail (A216668's n = 24 can kill 237 residues a prime); and the
+every limb count, the ceiling's included); a residue list of 352 slots in
+the tail (A216668's n = 28 can kill 343 residues a prime: see "The
+ceiling" below); and the
 classification of A216668's composite conditions on the host, which reads
 the prime-asking values first and the composite-asking ones only for the
 rare value that passes them all. The engine is gated against an
@@ -174,7 +175,20 @@ open (drilled end to end on published ground: from b = 1, which runs to 4,
 the filter is held at 3 until b = 2's exact run of 3 gives A229073's
 a(4) = 3).
 
-**The ceiling and the proofs.** The term is bounded by huntlib's
+**The ceiling.** There is no last term (CLAUDE.md 5b): a campaign moves to
+the next filter after every find. What ends it is the engine: a prime can
+kill up to the sum of p − 1 over the sieved forms, and the tail's residue
+list holds 352, so the last filter the engine expresses is n = 15 on
+A216666 and n = 30 on A216668 (`difference_search.n_max`). A find that
+would promote past it stops the campaign cleanly — the find evidenced and
+in the checkpoint, the stop line naming the ceiling, a resume stopping at
+once (the ceiling-stop drill). No campaign gets there: A216668's a(24)
+settles through 27 and promotes to n = 28 (p = 107 adds 106 kills, which
+is why the list was widened from 256 on 2026-11-30); the bound is next
+exceeded at n = 31 (p = 127), after a(28), whose model median is ~116
+years past a(24) at the n = 24 rate. A216666's a(12) is ~600 years.
+
+**The term and the proofs.** The term is bounded by huntlib's
 K_CEIL = 10⁴⁰. (b+1)^p − b^p − 1 factors over the integers as
 p · b · (b+1) · (b² + b + 1)^e · E(b), with e = 2 when p ≡ 1 (mod 6) and
 E of degree p − 3 − 2e (sympy's factor_list, multiplied back in the

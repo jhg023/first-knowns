@@ -246,7 +246,41 @@ project and stays.
    discovery protocol".
 5b. **Campaigns run indefinitely by default.** No default depth cap; a
    launcher stops on its own only at the end of the last rung (the
-   engine's enforced ceiling). Progress is read off rungs — named depths
+   engine's enforced ceiling).
+
+   **THERE IS NO LAST TERM (owner directive 2026-11-30, every project).**
+   A campaign never stops because a list of target terms ran out. An
+   entry with more terms to find is hunted n, n + 1, n + 2, ... for as
+   long as the process runs -- whether or not anyone means to run it that
+   far, and however slow the next term is. So:
+   - the term being hunted is DERIVED from the frontier (the first n not
+     yet found), never read from a tuple of "open terms"; a tuple of
+     terms is a drill's device for bounding a run over known territory
+     and nothing else;
+   - the model's tables for a term past the precomputed ones are built on
+     demand, once per line, by the same functions -- a model file's
+     horizon is a cache, never a stopping point;
+   - an entry that ENDS stops at its last possible term, and the bound is
+     stated with its reason (A052099 asks for n distinct digits, so
+     n <= 10);
+   - where the ENGINE has a real limit (a histogram size, a word width, a
+     limb count), that limit is the enforced ceiling -- the last rung --
+     and it is a compromise the owner accepts ONLY when it lies so far
+     past the frontier that no one would run a campaign to it: state the
+     term at which it first binds and the clock to get there (decades or
+     more at the measured rate), name it in the stop line, have the
+     engine REFUSE work past it rather than overrun, and drill the stop.
+     A ceiling a few terms out is the bug this rule exists for, not a
+     ceiling.
+   Drill it: open a campaign over known territory with NO term list and
+   show it finds the terms it meets and moves on past them by itself,
+   stopped only by `--to`. The case: balanced-squares hard-coded A052093's
+   open terms as (8, ..., 13); the owner's campaign found a(13) after
+   20.7 hours and stopped -- "every open term of this run is found; no
+   open line left" -- with a(14) open and every engine able to hunt it
+   (2026-11-30). See CONVENTIONS.md "There is no last term".
+
+   Progress is read off rungs — named depths
    from the odds model's predictions, logged `[RUNG]` as passed and shown
    with an ETA in `[STATUS]`. `--to` and `--stop-on-discovery` are the
    only stops and both are opt-in. **`--stop-on-discovery` means THIS
@@ -626,6 +660,15 @@ project and stays.
          discovery is confirmed (or against a run-start baseline), and
          DRILLED ON THE RESUMED CASE at non-zero prior counts -- a fresh
          campaign cannot see the bug (CONVENTIONS.md "Stopping a run")
+   - [ ] **NO LAST TERM** (rule 5b): the next term is derived from the
+         frontier and the hunt goes on past every term the project was
+         built for; no tuple of open terms in the production path; the
+         model builds a later term's tables on demand; an engine limit,
+         if any, is a ceiling no campaign could reach (where it binds and
+         the clock to it written in the README), refused by the engine
+         and named in the stop line; drilled by a campaign opened with no
+         term list that finds known terms and moves on by itself
+         (CONVENTIONS.md "There is no last term")
    - [ ] host pool sized from the measurement, RAMPED not stamped, and
          the drill proves the workers come up one at a time; the load
          budget followed end to end (CONVENTIONS.md "Sizing a hunt so it

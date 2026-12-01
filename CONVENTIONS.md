@@ -355,7 +355,46 @@ term) with the ceiling appended — logs a `[RUNG]` line as each is passed
 ("passed rung 5/17: a(11) median (7.18e16) — next: a(11) Q3 at 1.88e17"),
 persists the passed rungs in the checkpoint, and shows the next rung with
 its ETA in every `[STATUS]`. Rungs are for reading progress off the log,
-not for stopping. A counting campaign has no rungs and no odds: its
+not for stopping.
+
+**There is no last term (repo-wide; owner directive 2026-11-30).** The
+"indefinitely" above is about TERMS as much as depth: a campaign never stops
+because a list of target terms ran out. Every project here is built and
+priced at a few open terms, and that is exactly where the trap is: the
+terms the design survey priced end up in a tuple, the launcher iterates the
+tuple, and the day the last of them lands the campaign declares itself
+finished with the entry still open. balanced-squares did this:
+`OPEN["A052093"] = (8, ..., 13)`, the owner's campaign found a(13) after
+20.7 hours and logged `stopped: every open term of this run is found; no
+open line left`, with a(14) open and the engine able to hunt it. What is
+required instead:
+
+- **Derive the term from the frontier.** The term hunted is the first n
+  not yet found, from the entry's first open n upward without end
+  (`for n in itertools.count(first)` or an equivalent generator). A tuple
+  of terms appears only in drills, to bound a run over known territory.
+- **The model follows.** A model file is written ahead to some horizon
+  for speed and for the README's predictions; a line past it gets the
+  same table and the same `P(none before)` built on demand by the same
+  functions, once per line (never inside the segment loop's hot path).
+  The horizon is a cache, not a stop.
+- **A finite entry ends where the mathematics says**, with the reason in
+  the code and the README (A052099: n distinct digits, so n <= 10).
+- **An engine limit is a ceiling only if no one would run to it.** A real
+  limit (a 128-entry histogram, a 64-bit word, a fixed limb count) is
+  allowed as the enforced ceiling -- the last rung -- when it is far
+  enough out that no campaign would be run to it: decades or more at the
+  measured rate. Write in the README the term at which it first binds and
+  the clock to get there; have the engine refuse work past it rather than
+  overrun; make the stop line name it; drill the stop (an engine wrapper
+  that reports a low ceiling is enough). A limit a term or two past the
+  frontier is not a ceiling: lift it.
+- **Drill the open end.** Open a campaign over known territory with no
+  term list; it must find the known terms it meets, log that it moves on
+  to the next n each time, and stop only because `--to` (or a capped
+  ceiling in the ceiling drill) told it to.
+
+A counting campaign has no rungs and no odds: its
 ladder is the sequence of terms, it closes one term's partition and
 continues to the next unless `--target`, `--through-n` or
 `--stop-on-discovery` says otherwise, and an ETA appears only when a
@@ -565,7 +604,8 @@ trigger the stop.
 ## Stopping a run
 
 A campaign runs indefinitely by default and stops on its own only at the
-end of the last rung (CLAUDE.md rule 5b). There are exactly three ways to
+end of the last rung (CLAUDE.md rule 5b) -- never because a list of terms
+ran out ("There is no last term" above). There are exactly three ways to
 end one early, and all three are opt-in: Ctrl+C, `--to`, and
 `--stop-on-discovery`. The first is below; the third has a subtlety that
 cost a run, so it is specified here rather than left to each project.

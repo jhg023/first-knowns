@@ -60,9 +60,11 @@ so each value is proved by huntlib.certificate.prove's own bounded search
 on N -+ 1.  TWO CEILINGS follow.  On the term: huntlib's K_CEIL = 1e40,
 which no campaign here approaches.  On the VALUES: V_CEIL, which rule 5h
 asks to be MEASURED rather than defaulted -- random structureless primes
-at 1e45 to 1e65 (OPTIMIZATION_LOG.md Measurement 1) -- and an index whose
-shift is at or above it is not hunted (n_max); the certificate drill in
-launch.py proves this project's own values at that height.
+at 1e45 to 1e65 (OPTIMIZATION_LOG.md Measurement 1).  An index whose
+shift is at or above it (past n_max) is still hunted -- there is no last
+term (CLAUDE.md 5b) -- and a find there records any value the bounded
+search cannot prove as UNPROVED; the certificate drill in launch.py proves
+this project's own values at that height.
 
 Gates here: G3 (constructed killed set == oracle divisibility, both
 directions, every family, in x space and in class space; a unit that is
@@ -110,13 +112,17 @@ K_CEIL = _ceiling.K_CEIL
 # up to p + c(r).  Those values have no multiplier x term +- 1 structure, so
 # rule 5h asks for the bounded certificate search to be MEASURED at the
 # height: random primes at 1e45 .. 1e65 (OPTIMIZATION_LOG.md Measurement 1).
-# An index whose shift is at or above this is not hunted.  EXCLUSIVE.
+# An index whose shift is at or above this is still hunted (a [MILESTONE],
+# not a stop: CLAUDE.md 5b); a find's values past it may be UNPROVED.
+# EXCLUSIVE.
 V_CEIL = 10 ** 60
 
 
 def n_max(fam):
     """The largest index n whose shift c(n) is below V_CEIL: the last index
-    a discovery can be certified at, and where that family's campaign ends."""
+    a discovery is measured to be certifiable at.  NOT where a campaign
+    ends (CLAUDE.md 5b): past it the launcher logs a [MILESTONE] and a
+    find's values the bounded search cannot prove are recorded UNPROVED."""
     fam = family(fam)
     n = 1
     while shift_k(fam, n + 1) < V_CEIL:
@@ -621,8 +627,8 @@ def g10_values_stay_inside_the_mr_bound():
         nm = n_max(fam)
         if not shift_k(fam, nm) < V_CEIL <= shift_k(fam, nm + 1):
             return False, f"G10 FAIL: {fam}'s last index under V_CEIL is not {nm}"
-        if nm <= frontier(fam) + 1:
-            return False, f"G10 FAIL: {fam} has no open index under V_CEIL"
+        # (no check that an open index lies under V_CEIL: the hunt goes on
+        # past it -- CLAUDE.md 5b -- so a frontier past it is not a fault)
     rows = "; ".join("%s n = %d: x < %.4g, last index %d"
                      % (f, frontier(f) + 1, k_proof(frontier(f) + 1, f), n_max(f))
                      for f in FAMILIES)

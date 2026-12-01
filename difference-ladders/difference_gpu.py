@@ -22,7 +22,7 @@ refuses every other unit; G7, G9, G13 check the refusal); the REGIME -- a
 prime kills p - 1 residues for each sieved p dividing q - 1, one a form on
 average, so the wheel to 59 keeps 0.4-2.6% of the line, the weakest wheel
 in the repository, and the window and the tail carry the sieve; the
-residue list is NRES_MAX = 256 slots (A216668's n = 24 can kill 237 a
+residue list is NRES_MAX = 352 slots (A216668's n = 28 can kill 343 a
 prime); the engine's floor is f_2's, b = q2 (G9's clipped first period,
 the ceiling drill); the ceiling on the term is huntlib's 1e40; and every
 filter EXISTS -- the first n primes -- so the openings and the filters above
@@ -989,8 +989,9 @@ TAIL_FILL = 1 << 19
 # kill pattern, and above it a clear bit is still a proof of survival while
 # a set bit -- about c in MASK_BITS -- goes to the exact residue LIST.
 MASK_BITS = 4096
-NRES_MAX = _NRES_PROVED      # residue-list slots (128): the proved kill
-                             # bound n(n+1)/2 (+1) may not exceed it
+NRES_MAX = _NRES_PROVED      # residue-list slots (352): the proved kill
+                             # bound, the sum of (p - 1) over the sieved
+                             # forms, may not exceed it
 # Survivors read back per launch WITHOUT waiting for the next launch: the
 # first PRE_COPY entries of the survivor buffer are copied asynchronously
 # into pinned host memory behind each launch, and only a launch that

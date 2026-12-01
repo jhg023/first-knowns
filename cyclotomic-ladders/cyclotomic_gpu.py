@@ -122,8 +122,10 @@ CEILINGS, stated and enforced (CONVENTIONS.md "Numeric hygiene"):
     digits, but they exist only on the host and in the Fermat stage: the
     sieve reduces x, never a value.  What ends a family is the tail's
     residue list -- NRES_MAX slots against the proved bound, the sum of
-    phi(k) over the forms -- through cyclotomic_search.n_max (20 on
-    A070737; every index of A072942 to 128).
+    phi(k) over the forms -- through cyclotomic_search.n_max (40 on
+    A070737; every index of A072942 to 512).  The Fermat stage takes only
+    forms of degree <= PRP_DEG_MAX (96: every form an engine to index 99
+    used); a prime index past 100 leaves its Phi_n to the host.
   * THE SURVIVOR RECORD, in one of two forms the engine chooses at build
     time from the wheel and window it is handed.  NARROW: the u64 offset
     within the launch, exact while (seg_periods + 1) * W' + q2 < 2^64 =
@@ -918,8 +920,9 @@ TAIL_FILL = 1 << 19
 # kill pattern, and above it a clear bit is still a proof of survival while
 # a set bit -- about c in MASK_BITS -- goes to the exact residue LIST.
 MASK_BITS = 4096
-NRES_MAX = _NRES_PROVED      # residue-list slots (128): the proved kill
-                             # bound n(n+1)/2 (+1) may not exceed it
+NRES_MAX = _NRES_PROVED      # residue-list slots (512): the proved kill
+                             # bound, the sum of phi(k) over the forms, may
+                             # not exceed it
 # Survivors read back per launch WITHOUT waiting for the next launch: the
 # first PRE_COPY entries of the survivor buffer are copied asynchronously
 # into pinned host memory behind each launch, and only a launch that
@@ -1506,6 +1509,19 @@ PRP_RMOD_FAST = True
 # before Phi_6 too); by degree, Phi_6 comes first and Phi_5 sees only what
 # it passed.  A stable sort: equal degrees keep the definition's order.
 PRP_BY_DEGREE = True
+
+# THE STAGE'S LARGEST DEGREE (2026-11-30, A072942 past index 99).  A prime
+# index n puts Phi_n, of degree n - 1, among its leading forms, and the stage
+# unrolls one Horner step per coefficient over a value of hundreds of limbs:
+# a kernel nobody has compiled or gated past degree 96.  Forms above this
+# degree are left to the host, which reads every run in full anyway (the
+# stage only thins the stream: a form it skips is tested on the host).  96 is
+# every form any engine to index 99 can put in the stage (Phi_97 is the
+# largest), so no engine below the a-file's top changes; and every
+# cyclotomic polynomial with a coefficient outside {-1, 0, 1} (the first is
+# Phi_105) has at least eight divisors, so it is never among an index's six
+# leading forms -- the coefficient check here is a guard, not a filter.
+PRP_DEG_MAX = 96
 
 _PRP = r"""
 #define NL %(nl)d
@@ -4547,6 +4563,11 @@ class GpuEngine:
         # smallest degrees, so the cheapest values the stage can test
         self.prp_forms = (list(_forms(self.fam, self.n))[:self.prp]
                           if self.prp else [])
+        # past degree PRP_DEG_MAX (or with a coefficient the Horner chain
+        # cannot form) a form is the host's: the stage never sees it
+        self.prp_forms = [k for k in self.prp_forms
+                          if _degree(int(k)) <= PRP_DEG_MAX
+                          and all(c in (-1, 0, 1) for c in cyclotomic(int(k)))]
         if PRP_BY_DEGREE:
             # the same T forms, cheapest first (a stable sort by degree)
             self.prp_forms = sorted(self.prp_forms, key=lambda k: _degree(int(k)))
@@ -5598,6 +5619,11 @@ def g9_gpu_matches_cpu():
         (FL, 4, 13, None, None, 1024, 10 ** 12, 2 * 10 ** 7, 1, None, False),
         (FL, 9, 13, 19, None, 1024, 10 ** 13, 2 * 10 ** 7 * 210, 210, True, False),
         (FD, 12, 11, 19, None, 1024, 10 ** 14, 2 * 10 ** 7 * 2730, 2730, None, False),
+        # PAST THE A-FILE (2026-11-30): index 131, whose sieve primes 5503,
+        # 6551 and 8123 (past MASK_BITS) each kill 131 residues -- a 144-slot
+        # residue list, past the 128 every index to 99 fitted, READ by the
+        # tail (a set mask bit past MASK_BITS goes to the list)
+        (FD, 131, 13, None, None, 8192, 2 * 10 ** 9, 2 * 10 ** 6, 1),
     )
     total, big, plain, cls = 0, [], 0, 0
     for case in cases:
@@ -5651,7 +5677,8 @@ def g9_gpu_matches_cpu():
                   f"engine's dense t line, units 6 to 56,786,730) -- one-, "
                   f"two- and three-level wheels, SUBSET wheels that decline "
                   f"17 to the sieve, both families, filters n = 3 to 13 of "
-                  f"A070737 and 6 to 96 of A072942, heights 34 -> {ceil:.3g} "
+                  f"A070737 and 6 to 131 of A072942 (a 144-slot residue list "
+                  f"at 131), heights 34 -> {ceil:.3g} "
                   f"with windows past 2^64, past the deterministic bound and "
                   f"hard against the ceiling, the first period clipped at the "
                   f"engine floor on both families, and first levels past "

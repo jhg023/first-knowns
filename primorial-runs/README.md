@@ -186,10 +186,18 @@ N + 1, and rule 5h asks for the height to be measured: random structureless
 primes were proved by the first search 11 of 12 at 10⁴⁵, 12 of 12 at 10⁵⁰,
 10⁵⁵ and 10⁶⁰ (the worst in 2.0 s), and 10 of 12 at 10⁶⁵; the launcher
 retries a miss once with 200 ECM curves
-([OPTIMIZATION_LOG.md](OPTIMIZATION_LOG.md), Measurement 1). **The ceiling
-on the values is 10⁶⁰**, and each family ends at the last index whose shift
-is under it: n = 36 on A257466, n = 21 on A257467 (psq(22) = (79#)² passes
-10⁶⁰), and n = 21 on A258035 as well. The
+([OPTIMIZATION_LOG.md](OPTIMIZATION_LOG.md), Measurement 1). **The
+measured height for the values is 10⁶⁰**: the last index whose shift is
+under it is n = 36 on A257466, n = 21 on A257467 (psq(22) = (79#)² passes
+10⁶⁰), and n = 21 on A258035 as well. **It is not where a campaign ends**
+(CLAUDE.md 5b, "There is no last term"): past it the launcher logs a
+`[MILESTONE]` and hunts on, and a find there has each value proved if the
+bounded certificate search lands, else recorded UNPROVED in its evidence
+(a strong probable prime to thirteen bases and BPSW) for a general prover.
+Until 2026-11-30 it was a stop, about 6 and 9 years out on A257467 and
+A258035. What does end a campaign is the engine's residue list (32 slots,
+one kill per form), which refuses a filter of n = 32 or more — centuries
+past every frontier. The
 deterministic Miller–Rabin bound, 3.317×10²⁴ less the largest shift of the
 filter, is crossed on A257466 near p = 3.3×10²⁴ through n = 18; the shift
 alone passes the bound from n = 19 there and from n = 12 on the two

@@ -114,8 +114,9 @@ evaluation on primes to 2²⁰. Three consequences shape everything:
 * **A prime kills about one residue per form on average, but up to q − 1
   where q − 1 is smooth**: 97 kills every nonzero residue at A072942's
   n = 96, 61 at n = 60. The proved bound is the sum of φ(k) over the forms
-  — 128 at A070737's n = 20 exactly, which is the last filter the GPU
-  tail's residue list can hold; n itself on A072942.
+  — 128 at A070737's n = 20 exactly; n itself on A072942. The GPU tail's
+  residue list holds 512 (128 until 2026-11-30): A070737's filters to
+  n = 40 and A072942's indices to 512 (see "The ceiling" below).
 * **The forced classes have a formula.** A prime q is forced — x ≡ 0 (mod
   q) — exactly when every order dividing q − 1 is asked for, which on
   A070737 is every prime q ≤ n + 1 (2, 3, 5, 7, 11 from n = 10; 13 from
@@ -157,9 +158,28 @@ the filter). On A072942 a find closes the index — there is nothing more to
 sweep for — and the campaign moves to the next open index in TARGETS,
 cyclotomic_reference's frozen order of the model's expected clock,
 cheapest first: 66, 78, 88, 48, 80, 60, 72, 84, 96, 90 (G12 checks the
-model still ranks them so). Each index has its own checkpoint.
+model still ranks them so). **Then it goes on past the a-file** (CLAUDE.md
+5b, "There is no last term"): every index from 100 to 512, none of them
+published, in the model's cheapest-first order (`beyond_order` in
+model_results.json, from a(109), a(101), a(103), a(107), a(167), …; G12
+re-derives a sample of it). Each index has its own checkpoint.
 
-**The ceiling and the proofs.** The term is bounded by huntlib's
+**The ceiling.** A campaign with no `--index` stops on its own only when
+every index to 512 is settled — the last the tail's residue list expresses
+(an index n kills up to n residues a prime). The model puts that decades
+past any campaign. Of the 413 indices from 100 to 512, about 320 take
+under a day each and about 330 under a year. The ones under ten years add
+up to roughly 13 years of clock (calibrated on the README's own TARGETS
+clocks), after which only indices of decades and more remain — a(120),
+a(168), a(264), a(448), and 30 whose medians are past the model's top.
+Past 99 a prime index puts Φ_n, of degree n − 1, among its leading forms;
+the device Fermat stage takes only forms to degree 96 (every form any
+index to 99 used), so those go to the host, which reads every run in full
+anyway. G9 checks the GPU stream against the CPU engine at index 131,
+where three sieve primes past the mask each kill 131 residues (a 144-slot
+list).
+
+**The term and the proofs.** The term is bounded by huntlib's
 K_CEIL = 10⁴⁰. Φ_k(x) − 1 factors over the integers as x^a times
 cyclotomic polynomials of smaller index at x times a leftover of degree 0,
 3, 5 or 6; for every k to 14, for 16 to 20, 24, 40, 48, 72 and 96 the
@@ -226,7 +246,7 @@ CuPy 14), Python 3.12+, numpy, sympy (gmpy2 recommended).
 
 ```
 python launch.py                            # the hunt: A070737, indefinite, resumable
-python launch.py --family A072942           # A072942: every open index in turn, cheapest first
+python launch.py --family A072942           # A072942: every open index in turn, cheapest first, then on past 99
 python launch.py --family A072942 --index 60   # one open index of A072942
 python launch.py --status [--family F]      # where the cursor is; reads, never writes
 python launch.py --selftest                 # the full gate battery

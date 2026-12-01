@@ -27,8 +27,12 @@ TWO FAMILIES, TWO SHAPES OF LINE, ONE ENGINE, ONE CAMPAIGN AT A TIME.
     from x = 3, with its own checkpoint and config key; a find CLOSES the
     index (there is nothing more to sweep for) and the campaign moves to
     the next open index in TARGETS, the model's order of expected clock.
-    With no `--index` the campaign runs them all, cheapest first, and stops
-    when none is open.
+    With no `--index` the campaign runs them all, cheapest first -- and then
+    goes on past the a-file's 99 (CLAUDE.md 5b, there is no last term):
+    every index to 512, the last the engine's residue list expresses, in
+    the model's cheapest-first order (`beyond_order`, from
+    model_results.json).  It stops on its own only if every one of those is
+    settled, which the model puts decades past any campaign.
 
 EVERY FORM IS KNOWN AT EVERY INDEX, so the campaign can be planned, priced
 and benchmarked at every filter it will run, in advance (CLAUDE.md 5g):
@@ -92,6 +96,7 @@ import argparse
 import collections
 import concurrent.futures as _cf
 import functools
+import json
 import math
 import os
 import pathlib
@@ -195,11 +200,31 @@ def open_n(fam):
     return max(ref.KNOWN[fam]) + 1
 
 
-def next_target(fam, closed):
-    """The first index of TARGETS that is open -- not published, not in
-    FOUND, not in `closed` (the indices this run has settled) -- or None."""
+@functools.lru_cache(maxsize=None)
+def beyond_order(fam):
+    """A072942's indices past the a-file's top, in the campaign's order:
+    model_results.json's `beyond_order` (cheapest expected clock first, to
+    the last index the engine expresses), derived from the model only if
+    the file lacks it.  Read once a process, never in the segment loop."""
     fam = ref.family(fam)
-    for n in ref.TARGETS:
+    try:
+        with open(HERE / "model_results.json") as fh:
+            rows = json.load(fh)["families"][fam]["beyond_order"]
+        return tuple(int(n) for n, _w in rows)
+    except (OSError, KeyError, ValueError):
+        return tuple(n for n, _w in model.beyond_order(fam))
+
+
+def next_target(fam, closed):
+    """The first open index -- not published, not in FOUND, not in `closed`
+    (the indices this run has settled) -- in the campaign's order: the
+    a-file's question marks (TARGETS), then EVERY index past the a-file's
+    top, cheapest first (beyond_order: CLAUDE.md 5b, there is no last
+    term).  None only when every index to the engine's last is settled --
+    the engine's ceiling, which no campaign reaches (README, "The
+    ceiling")."""
+    fam = ref.family(fam)
+    for n in tuple(ref.TARGETS) + beyond_order(fam):
         if ref.term(fam, n, missing=None) is None and n not in closed:
             return n
     return None
@@ -1257,7 +1282,7 @@ class Campaign:
             log("STAGE",
                 f"index closed: {self.oeis} a({self.index}) is found, so its "
                 f"line has nothing more to sweep for; the campaign moves to "
-                f"the next open index of TARGETS "
+                f"the next open index "
                 f"({next_target(self.fam, {self.index})})")
             self.mark_boundary()
             return
@@ -2192,16 +2217,27 @@ def _promotion_drill():
     c2 = Campaign(_args_for(fam, start_n=n0), ckpt=path, cursor=pol)
     if not c2.closed or c2.found != c.found or c2.run() != 0:
         return False, f"PROMOTION FAIL: {fam}'s closed index did not reload closed"
+    past = beyond_order(fam)
     if next_target(fam, {60}) != [n for n in ref.TARGETS if n != 60][0] or \
-            next_target(fam, set(ref.TARGETS)) is not None or \
             next_target(fam, set()) != ref.TARGETS[0]:
         return False, "PROMOTION FAIL: next_target does not walk TARGETS"
+    # NO LAST TERM: with TARGETS settled the campaign goes on past the
+    # a-file, cheapest first; only every index to the engine's last ends it
+    if next_target(fam, set(ref.TARGETS)) != past[0] or \
+            past[0] <= ref.INDEX_TOP or \
+            next_target(fam, set(ref.TARGETS) | {past[0]}) != past[1] or \
+            sorted(past) != list(range(ref.INDEX_TOP + 1, cpu.n_max(fam) + 1)) or \
+            next_target(fam, set(ref.TARGETS) | set(past)) is not None:
+        return False, ("PROMOTION FAIL: past TARGETS next_target does not "
+                       "walk every index to the engine's last, cheapest first")
     for ext in ("", ".bak"):
         if os.path.exists(path + ext):
             os.remove(path + ext)
     rows.append(f"{fam} n = {n0}: the find closes the index, the closed "
                 f"checkpoint reloads closed and runs nothing, and next_target "
-                f"walks TARGETS {ref.TARGETS}")
+                f"walks TARGETS {ref.TARGETS}, then goes on past the a-file "
+                f"to a({past[0]}), a({past[1]}), ... -- all {len(past)} "
+                f"indices to {cpu.n_max(fam)}, cheapest first (no last term)")
     return True, ("promotion ok: " + "; ".join(rows) + " -- on A070737 the "
                   "engine is rebuilt with one more condition, an interrupt "
                   "between the find and the promotion writes a checkpoint "
@@ -2953,17 +2989,22 @@ def main(argv=None):
                 if os.path.exists(p):
                     os.remove(p)
         return Campaign(args).run()
-    # A072942: one index, or every open one in TARGETS order.  An index
+    # A072942: one index, or every open one -- TARGETS, then every index
+    # past the a-file, cheapest first (next_target; no last term).  An index
     # named on the command line is THAT index alone: once it closes the
     # campaign stops (Codex CYL-006), where a run with no --index moves on
-    # to the next open index of TARGETS.
+    # to the next open index.
     closed = set()
     explicit = args.index is not None
     while True:
         idx = args.index if args.index is not None else next_target(args.family, closed)
         if idx is None:
-            log("STAGE", f"no open index of {args.family} is left in TARGETS "
-                         f"{ref.TARGETS}: nothing to hunt")
+            log("STAGE", f"stopped: the engine's ceiling -- every index of "
+                         f"{args.family} to {cpu.n_max(args.family)}, the "
+                         f"last the GPU tail's residue list expresses "
+                         f"(NRES_MAX = {gpu.NRES_MAX}), is settled; a wider "
+                         f"record is the next engine version (README, \"The "
+                         f"ceiling\")")
             return 0
         args.index = idx
         policy(args.family, idx).refuse_mismatch(
@@ -2983,7 +3024,7 @@ def main(argv=None):
         if explicit:
             log("STAGE", f"--index {idx} named this index alone; it is "
                          f"closed, so the campaign stops (the next open "
-                         f"index of TARGETS is "
+                         f"index is "
                          f"{next_target(args.family, closed)})")
             return rc
         args.index = None

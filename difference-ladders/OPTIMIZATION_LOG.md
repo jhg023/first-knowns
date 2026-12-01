@@ -551,3 +551,57 @@ stage over it, and the launch bound). `python score.py`: every gate green,
 every fingerprint reproduced — the five campaign shapes re-frozen for v2's
 sieve set (BENCHMARKS.md), the three anchors unchanged — **SCORE
 198,578,537**.
+
+---
+
+## The residue list past a(24) (2026-11-30) — a stop, not a ceiling
+
+**What was wrong.** The repository-wide audit for CLAUDE.md 5b ("There is
+no last term") found that A216668's NEXT find would end its campaign. Its
+terms come in plateaus at the Mersenne exponents: a(24) needs the value at
+p = 89 prime and settles through a(27), since p = 97, 101 and 103 ask for
+composites. The filter then promotes to n = 28, where p = 107 joins the
+sieved forms and the proved kill bound jumps from 237 to 343, past
+NRES_MAX = 256. `follow_frontier` built the n = 28 engine before the
+post-find save, so the GpuEngine's ValueError ended the run with the find
+evidenced but not in the checkpoint. A restart re-swept the segment, found
+the same b, and raised again. a(24)'s median was 14 days out.
+
+**What changed (no engine change).**
+- NRES_MAX 256 → 352. The tail's list is sized per engine from the primes
+  it holds, so no engine below the old bound changes. The fingerprints
+  reproduce, and `n_max` moves from 13 to 15 on A216666 and from 27 to 30
+  on A216668.
+- A promotion past `n_max` no longer builds an engine. It sets
+  `at_ceiling`, keeps the engine and the cursor, and lets the post-find
+  save land; run() ends with `stopped: the engine's ceiling: ...`.
+- A resume whose finds put the filter past `n_max` builds the engine at the
+  stored filter and stops at once, sweeping nothing.
+- New drill `_ceiling_stop_drill`, on published ground with a stand-in
+  ceiling (A216668 a(6)): the find does not promote, it reaches the
+  checkpoint, and a resume stops naming the ceiling (0.6 s, no line swept).
+
+**Where the limit now binds** (difference_model, CPU only; chained medians
+from the cursor b = 2.90×10¹⁶, clocks at the n = 24 rate of 2.39×10¹³
+b/s, which is optimistic for later filters):
+
+| term | needs prime at | median b | clock from the previous median |
+|---|---|---|---|
+| a(24) | p ≤ 89 | 2.85×10¹⁹ | 14 days |
+| a(28) | + p = 107 | 8.78×10²² | ~116 years |
+| a(31) | + p = 127 | 3.42×10²⁶ | ~450,000 years |
+
+The bound is next exceeded at n = 31 (469 kills, p = 127), which is reached
+only after a(28). 352 slots is therefore a ceiling no campaign reaches. The
+next width that would matter is 480, which holds filters to n = 97; it
+would also need READ_MAX past 40, because a(31)'s run passes 40.
+
+**Gates.** Before the change: `--selftest` 62/62 in 289 s, `score.py`
+SCORE 184,082,947 in 145 s. After: the selftest no longer fits the
+five-minute cap in one process — 300 s, killed by the timeout while in the
+last rediscovery drill. Its rows were therefore run in two processes,
+58/58 in 176 s and 5/5 in 39 s, all 63 green (the 62 plus the new drill).
+One process is slower than two by ~70 s, consistent with the CuPy pool
+growing across the battery; trimming the battery is owed. `score.py`:
+every fingerprint identical to the baseline, SCORE 182,841,802 (−0.7%,
+noise).

@@ -483,3 +483,41 @@ in the first segment of its filter after 81 minutes.
   any campaign's opening; a shape at each live filter is owed (rule 5g),
   and the finds into the oracle's `FOUND` moves the drill filters with it.
 
+---
+
+## The value ceiling is a milestone, not a stop (2026-11-30)
+
+**What was wrong.** The repository-wide audit for CLAUDE.md 5b ("There is
+no last term") found that the launcher ENDED a campaign once the lowest
+open index passed `runs_search.n_max`. That is the last index whose shift
+stays under V_CEIL = 10⁶⁰, the height to which Measurement 1 showed the
+bounded certificate search reliable. It is n = 21 on A257467 and A258035
+(psq(22) = (79#)² passes 10⁶⁰), so those campaigns would stop once a(20)
+and a(21) were settled, with a(22) open. From the model's medians at the
+pause (about ×27–32 per index) that is roughly 6 and 9 years out. The same
+"a height where proof gets harder is not where a hunt ends" was already the
+rule for the deterministic Miller–Rabin bound (5h).
+
+**What changed (launcher and documents; no engine change).**
+- The `n_max` test in the segment loop is a `[MILESTONE]`, logged once a
+  campaign, never a `break`. A find past it already had its path:
+  `certify_run` proves each value if the bounded search lands and lists the
+  rest as UNPROVED in the evidence and the `[DISCOVERY]` banner.
+- `open_indices` no longer stops at `n_max`, so the ladder aims at the next
+  open indices whatever their height.
+- G10 drops its "an open index lies under V_CEIL" check: a frontier past it
+  is no longer a fault.
+- The rediscovery-run drill now opens each family with a drill-only
+  stand-in, `v_top = n0 − 1`, so the whole drill runs past the "last
+  certifiable index". It must log the milestone and still find a(n0) and
+  a(n0 + 1); the old code would have stopped before sweeping anything.
+- What ends a campaign now is the engine's residue list (32 slots, one kill
+  per form): n = 32 on every family, centuries past every frontier.
+
+**Gates.** Before: `--selftest` 55/55 in 179 s, `score.py` SCORE
+1,556,307,694. After: 55/55 in 179 s, with all three families logging the
+milestone and finding both drill terms; `score.py` every fingerprint
+identical. SCORE 4,513,091,086 is the headline shape's documented swing (a
+single launch of hundredths of a second; BENCHMARKS.md has 4,730 and 1,525
+in one session). The five other shapes read 0.95–1.08 of the baseline.
+

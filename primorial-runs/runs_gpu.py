@@ -163,11 +163,12 @@ A window may start inside period 0: `sweep` and `survivors_j` take
 CEILINGS, stated and enforced (CONVENTIONS.md "Numeric hygiene"):
   * x < k_ceil(n, F) = huntlib's K_CEIL = 1e40 on every family (G10).
     The term never comes near it here; what grows is the shift, and the
-    ceiling that binds is runs_search.V_CEIL on the VALUES, MEASURED for
-    structureless primes at the height (OPTIMIZATION_LOG.md Measurement 1)
-    and enforced by the launcher through runs_search.n_max: no value here
-    has multiplier x term +- 1 structure, so a discovery is proved by a
-    bounded certificate search on N -+ 1.
+    height that matters is runs_search.V_CEIL on the VALUES, MEASURED for
+    structureless primes at the height (OPTIMIZATION_LOG.md Measurement 1):
+    no value here has multiplier x term +- 1 structure, so a discovery is
+    proved by a bounded certificate search on N -+ 1, reliable to V_CEIL.
+    Past it (runs_search.n_max) the launcher hunts on and logs a
+    [MILESTONE]; it is not a stop (CLAUDE.md 5b).
   * THE SURVIVOR RECORD, in one of two forms the engine chooses at build
     time from the wheel and window it is handed (v3).  NARROW: the u64
     offset within the launch, exact while (seg_periods + 1) * W' + q2 <

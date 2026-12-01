@@ -111,14 +111,20 @@ K_CEIL = _ceiling.K_CEIL
 # so the last index is the largest n whose proved bound fits (G10 pins the
 # constants to each other).  The engine sizes its list from the primes it
 # actually holds (cyclotomic_gpu), so the bound is the guarantee and not the
-# cost.
-NRES_MAX = 128
+# cost: raising it changes no engine below the old bound.  It was 128 until
+# 2026-11-30, when A072942's campaign learned to go past the a-file's index
+# 99 (CLAUDE.md 5b, "There is no last term"; launch.next_target): 512 lets
+# it hunt every index to 512 in the model's cheapest-first order, and the
+# indices to 512 that are each under ten years add up to ~13 years of clock
+# by the model before only decades-long ones remain (OPTIMIZATION_LOG.md,
+# "A072942 past index 99").  A070737's last filter moves from 20 to 40.
+NRES_MAX = 512
 
 
 def n_max(fam):
     """The largest index n whose proved kill bound fits NRES_MAX: the last
-    filter the engine can express -- 20 on A070737 (sum phi(k), k <= 20, is
-    128 exactly), and NRES_MAX itself on A072942 (the bound is n)."""
+    filter the engine can express -- 40 on A070737 (sum phi(k), k <= 40, is
+    at most 512), and NRES_MAX itself on A072942 (the bound is n)."""
     fam = family(fam)
     if kind(fam) == "divisors":
         return NRES_MAX

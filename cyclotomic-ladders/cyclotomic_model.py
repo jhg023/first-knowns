@@ -45,9 +45,10 @@ import os
 import numpy as np
 from sympy import primerange
 
-from cyclotomic_reference import (FAMILIES, KNOWN, K_FLOOR, TARGETS, X_MIN,
-                                  cyclotomic, degree, family, floor_x, forms,
-                                  frontier, kind, nforms, open_indices, term)
+from cyclotomic_reference import (FAMILIES, INDEX_TOP, KNOWN, K_FLOOR,
+                                  TARGETS, X_MIN, cyclotomic, degree, family,
+                                  floor_x, forms, frontier, kind, nforms,
+                                  open_indices, term)
 
 QMAX = 200_000
 _PRIMES = list(primerange(2, QMAX))
@@ -250,6 +251,45 @@ def clock_weight(fam, n, floor_k=None):
     return (med - fl) * dens
 
 
+def beyond_order(fam="A072942"):
+    """[(n, clock weight or None)] for every index of A072942 past the
+    a-file's top (INDEX_TOP + 1) to the last the engine expresses
+    (cyclotomic_search.n_max), cheapest expected clock first, ties by n;
+    an index with no median under the model's top goes last, ascending.
+    THE ORDER THE CAMPAIGN TAKES AFTER TARGETS (CLAUDE.md 5b: there is no
+    last term), written into model_results.json (`beyond_order`) and read
+    from there by the launcher; G12 re-derives a sample of it."""
+    from cyclotomic_search import n_max
+    fam = family(fam)
+    ws = [(n, clock_weight(fam, n))
+          for n in range(INDEX_TOP + 1, n_max(fam) + 1)]
+    known = sorted((w, n) for n, w in ws if w is not None)
+    return ([(n, w) for w, n in known]
+            + [(n, None) for n, w in ws if w is None])
+
+
+def add_beyond_order(path=None):
+    """Add `beyond_order` to an EXISTING model_results.json without
+    restating anything else in it (its predictions were stated before the
+    runs and stay as they were); written to a temp file and replaced."""
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "model_results.json")
+    with open(path) as fh:
+        out = json.load(fh)
+    rows = beyond_order("A072942")
+    out["families"]["A072942"]["beyond_order"] = [
+        [int(n), None if w is None else float(w)] for n, w in rows]
+    out["families"]["A072942"]["beyond_note"] = (
+        "added 2026-11-30: the indices past the a-file's 99, to the engine's "
+        "last (NRES_MAX), cheapest clock weight first; none was hunted when "
+        "this was written")
+    tmp = path + ".tmp"
+    with open(tmp, "w", newline="\n") as fh:
+        json.dump(out, fh, indent=1)
+    os.replace(tmp, path)
+    return rows
+
+
 def predictions(fam, frontier_n, frontier_x, n_ahead=3, ceiling=None):
     """{n: {quantile: x depth}} for the next `n_ahead` indices of A070737,
     each from the frontier term (a later index's line starts where the
@@ -398,6 +438,35 @@ def g12_monotone_and_sane():
         return False, "G12 FAIL: TARGETS is not the set of open indices"
     rows.append("%s clock weights (median x density to 59) %s"
                 % (fam, ", ".join("a(%d) %.2g" % (n, weights[n]) for n in TARGETS)))
+    # THE ORDER PAST THE A-FILE (beyond_order): stored in model_results.json,
+    # every index from INDEX_TOP + 1 to the engine's last exactly once, the
+    # weights non-decreasing with the unpriced last, and a sample of the
+    # stored weights re-derived from the model
+    from cyclotomic_search import n_max
+    mpath = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "model_results.json")
+    try:
+        with open(mpath) as fh:
+            stored = json.load(fh)["families"][fam]["beyond_order"]
+    except (OSError, KeyError, ValueError):
+        return False, "G12 FAIL: model_results.json holds no beyond_order"
+    ns = [int(n) for n, _w in stored]
+    if sorted(ns) != list(range(INDEX_TOP + 1, n_max(fam) + 1)):
+        return False, (f"G12 FAIL: beyond_order covers {len(ns)} indices, not "
+                       f"{INDEX_TOP + 1}..{n_max(fam)}")
+    ws = [w for _n, w in stored]
+    priced = [w for w in ws if w is not None]
+    if ws[:len(priced)] != priced or priced != sorted(priced):
+        return False, "G12 FAIL: beyond_order is not cheapest-first"
+    for n, w in stored[::max(1, len(stored) // 12)]:
+        got = clock_weight(fam, int(n))
+        if (got is None) != (w is None) or (
+                w is not None and abs(got - w) > 1e-9 * abs(w)):
+            return False, (f"G12 FAIL: the stored clock weight of a({n}) is "
+                           f"{w}, the model says {got}")
+    rows.append("%s past the a-file: %d indices to %d, cheapest first "
+                "(a(%d) first, %d unpriced last)"
+                % (fam, len(ns), n_max(fam), ns[0], len(ws) - len(priced)))
     if abs(log_singular("A070737", 12) - log_singular("A072942", 60)) < 0.5:
         return False, "G12 FAIL: two different ladders share a series"
     return True, ("G12 ok: predicted medians increase over the next three "
@@ -464,7 +533,9 @@ def write_model_results(path=None):
         "predictions": {str(n): {q: float(v) for q, v in qs.items()}
                         for n, qs in preds.items()},
         "proof_crossing": {str(n): float(k_proof(n, fam)) for n in TARGETS},
-        "ceiling": float(k_ceil(60, fam))}
+        "ceiling": float(k_ceil(60, fam)),
+        "beyond_order": [[int(n), None if w is None else float(w)]
+                         for n, w in beyond_order(fam)]}
     with open(path, "w", newline="\n") as fh:
         json.dump(out, fh, indent=1)
     return out
