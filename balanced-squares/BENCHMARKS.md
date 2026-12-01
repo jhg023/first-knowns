@@ -1,97 +1,161 @@
-# BENCHMARKS — balanced-squares (A052099)
+# BENCHMARKS — balanced-squares (A052099; A052093/A052094, A054212/A054213, A052071/A052072)
 
 > **Authorship disclaimer:** As with the rest of this project, this
 > document and the code it describes were authored by **Claude
 > (Anthropic's AI)** at the repository owner's direction.
 
-`python score.py` prints a SCORE only if every gate is green and all four
+`python score.py` prints a SCORE only if every gate is green and all fifteen
 frozen shapes reproduce their fingerprints. The unit is 10^9 roots per
-second: roots of the line covered, whether examined or skipped (so a skipped
-infeasible block counts at its full width, as it does in the campaign). One
-RTX 4090.
+second: roots of the line covered, whether examined or skipped. One RTX 4090,
+with the desktop's ordinary background load (15-40% utilization at idle on
+the day of these measurements).
 
 ## The frozen shapes
 
-No shape can hold a term (CLAUDE.md 0a): a(9) and a(10)'s shapes sweep the
-benchmark class — the roots 1 mod 3 of a window inside the real search,
-which cannot square to a term because a term's root is 0 mod 3 there — and
-a(8)'s sits below its start (README, "The benchmark class").
+No shape can hold a term (CLAUDE.md 0a): every same-frequency shape and
+A052099's a(9) and a(10) shapes sweep the benchmark classes — in every pass
+(block, digit set), as many classes mod 9 OUTSIDE the set's own; a term with
+that set has its root in the set's classes, and no other set's pass can list
+it — and A052099's a(8) shape sits below its start (README, "The benchmark
+classes").
 
-| shape | window (offsets from the start's root) | configuration | fingerprint (frozen 2026-11-29, engine v2) |
+| shape | line, window (offsets from the line's start root) | frozen | fingerprint (count, checksum) |
 |---|---|---|---|
-| **SCORE** | a(10), [2·10^14, 4·10^14), class 1 | 0, 1, 2 exhausted, tails of 60-65 digits: a(10)'s whole search | count 104, checksum 8034690221294951377716616109044231781880282554222019250190873 |
-| SCORE_A9 | a(9), [10^12, 2.1·10^13), class 1 | 0, 1, 2 exhausted: a(9)'s first 3.3·10^13 roots | count 79, checksum 26991962614339 |
-| SCORE_A9B | a(9), [4·10^13, 6·10^13), class 1 | mostly 0 and 1 exhausted with one more 2 allowed, some blocks 0, 1, 2: a(9)'s long stretch | count 83, checksum 6465364971497830805804118683971146181359 |
-| SCORE_A8 | a(8), [−3·10^12, 0), class 0 | below the start: mostly infeasible blocks (a check of the opening) | count 56, checksum 6427752177035961102173973451969227302431171164806914832399558 |
+| **SCORE** | A052093 a(14), the 84-digit length, [2·10^20, 2·10^20 + 3·10^15) | 2026-11-30, v3 (K = 8, 7, 6) | 71, 8004666921341762781 |
+| SCORE_4L | A052093 a(14), the 98-digit length, [9·10^17, +3·10^13) | 2026-11-30, v3 (K = 8, 7, 6) | 113, 4820814132776970826627587688858092499883935150729009897744823 |
+| SCORE_3X | A052071 a(14), the 70-digit length, [9.4·10^21, +3·10^16): its model median | 2026-11-30, v3 (K = 8, 7) | 35, 68988392042324978 |
+| SCORE_4P | A052093 a(13), the 78-digit length, [6·10^18, 6·10^18 + 2·10^14): the headline of rounds 14-17 | 2026-11-29, v3 | 69, 4820814132776970826625886277023487807566615896158170507345334 |
+| SCORE_5L | A054212 a(14), the 98-digit length, [2·10^18, +3·10^13) | 2026-11-29, v3 | 111, 15404243962984169099 |
+| SCORE_5M | A054212 a(13), the 91-digit length, [1.5·10^17, +2·10^13) | 2026-11-29, v3 | 114, 11248566309812931928802581987928082617705474123550885231794548 |
+| SCORE_4M | A052093 a(12), the 72-digit length, [2·10^17, +10^14) | 2026-11-29, v3 | 64, 6427752177035961102172272040134622610113841304766120146796648 |
+| SCORE_3L | A052071 a(12), the 60-digit length, [7·10^18, +10^15) | 2026-11-29, v3 | 33, 4820814132776970826625886277023487807566619140705732233625315 |
+| SCORE_4O | A052093 a(8), the 48-digit length, [10^11, 3·10^11): the fourth powers' opening | 2026-11-29, v3 | 68, 6427752177035961102174994299069990117821544165555050212937915 |
+| SCORE_5O | A054212 a(11), the 77-digit length, [3·10^14, +10^13): the fifth powers' opening | 2026-11-29, v3 | 119, 3062541302288446171179085139148814921989 |
+| SCORE_3O | A052071 a(10), the 50-digit length, [2·10^15, 2.5·10^15): the cubes' opening | 2026-11-29, v3 | 46, 9641628265553941653256876789550789692085184143475659172175553 |
+| SCORE_A10 | A052099 a(10), [2·10^14, 4·10^14), class 1 mod 3 | 2026-11-29, v2 | 104, 8034690221294951377716616109044231781880282554222019250190873 |
+| SCORE_A9 | A052099 a(9), [10^12, 2.1·10^13), class 1 mod 3 | 2026-11-29, v2 | 79, 26991962614339 |
+| SCORE_A9B | A052099 a(9), [4·10^13, 6·10^13), class 1 mod 3 | 2026-11-29, v2 | 83, 6465364971497830805804118683971146181359 |
+| SCORE_A8 | A052099 a(8), [−3·10^12, 0), below the start | 2026-11-29, v2 | 56, 6427752177035961102173973451969227302431171164806914832399558 |
 
 A fingerprint is the window's census as tagged integers: for each clean
-depth from 24 up, the count and the xor of the root offsets; the fully clean
-count; the distance histogram; and the squares at distance 0 or 1. Before
-each freeze every shape was reproduced at wheel depths 9, 8 and 7 (different
-tables, different launch geometry): identical. SCORE_A9B was re-frozen when
-the clean depth began to end at a second one-left digit (OPTIMIZATION_LOG.md
-round 3); the other three shapes hold no block with a one-left digit and did
-not move.
+depth from the floor up, the count of pairs and the xor of (offset +
+mask(set) · XOR_MIX); the fully clean count; the distance histogram; and the
+pairs at distance 0 or 1. Every same-frequency shape was reproduced at wheel
+depths 8, 7 and 6 before it was frozen (different tables, different launch
+geometry): identical. A052099's four were frozen on engine v2 (census blocks
+of 10^10, every shape reproduced at wheel depths 9, 8 and 7) and **engine v3
+reproduces them bit for bit**.
+
+**The headline moved** (CLAUDE.md 3b, OPTIMIZATION.md §2.13): A052099 is
+complete, and SCORE now sits at the filter that carries the campaigns'
+longest clock, the fourth powers' 78-digit length (OPTIMIZATION_LOG.md 14.4).
+A052099's old SCORE shape is SCORE_A10. The two cannot be compared by one
+paired run: they are different lines and different census definitions.
+
+**It moved again on 2026-11-30** (round 18): the owner's campaigns found the
+a(13)s, and the longest clock of the campaigns to come is A052093 a(14)'s
+84-digit length (215 h to sweep whole at engine v3, P 0.50 the term is
+there). SCORE sits there now; the 78-digit shape is SCORE_4P. The three new
+shapes were frozen on engine v3 before round 18 changed it, and engine v4
+reproduces them and every older shape. Paired and interleaved (engine v3 a
+copy in the same process, three runs each, every fingerprint checked):
+
+| shape | engine v3 | engine v4 | ratio |
+|---|---|---|---|
+| SCORE (A052093 a(14), 84 digits) | 4.41·10^14 | 7.22·10^14 | **1.637** |
+| SCORE_4L (A052093 a(14), 98 digits) | 2.51·10^13 | 4.43·10^13 | **1.766** |
+| SCORE_5L (A054212 a(14), 98 digits) | 3.85·10^13 | 6.97·10^13 | **1.809** |
+| SCORE_3X (A052071 a(14), 70 digits) | 8.87·10^15 | 6.39·10^16 | **7.207** |
+
+A shape is one window. The campaigns' clocks come from line averages
+(OPTIMIZATION_LOG.md 18.6): 1.93x on the 84-digit length, 1.74x on the fourth
+powers' 98, ~1.29x on the fifth powers' 98 (whose wider stretches fall back
+to eight-digit wheels) and 12.1x on the cubes' 70.
 
 ## Ledger
 
-| date | engine | change | SCORE | A9 | A9B | A8 |
-|---|---|---|---|---|---|---|
-| 2026-11-29 | v1 | first gated engine; shapes below the starts, census blocks 10^12-10^13 (retired with them) | 25,668 | 18,846 | 1,951 | 902 |
-| 2026-11-29 | v2 | census blocks 10^10, runs of feasible blocks, stage 2.5, no host sync between launches; new shapes in the benchmark class | 65,830 | 43,069 | 12,509 | 67,632 |
-| 2026-11-29 | v2 | one-left digits in the clean depth and the filters (A9B re-frozen) | (unchanged) | (unchanged) | +37% fewer stage-3 roots | (unchanged) |
-| 2026-11-29 | v2 | stage 2.5 per configuration; queue 2^28 entries, guard 0.6; 4+5-digit chunk test; paired walk | 98,152 | 67,629 | 27,021 | 90,543 |
-| 2026-11-29 | v2 | stage 3's cheap pass and warp compaction; block configuration cached and uploads batched; host chunks overlapped with the device; the cheap pass moved into stage 2's flushes | **156,193** | 101,786 | 39,797 | 124,444 |
+| date | engine | change | SCORE (78-digit fourth powers) | 5L | A10 |
+|---|---|---|---|---|---|
+| 2026-11-29 | v1 | first gated engine (A052099 only) | — | — | 25,668 |
+| 2026-11-29 | v2 | A052099's campaign engine (rounds 2-13) | — | — | **156,193** (its final) |
+| 2026-11-29 | v3 | the same-frequency engine: per-(block, set) passes, the device planner, list-driven walk; census blocks of 10^6-10^7 (round 14's first form) | ~80,000 (8.1·10^13 roots/s, measured, not frozen) | ~14,500 | 68,200 |
+| 2026-11-29 | v3 | census blocks of 10^5 (14.5), stage 3 once per queue (15) | ~164,000 | ~26,900 | |
+| 2026-11-29 | v3 | the planner's cell prefilter and kept masks (16) | ~198,000 | ~28,000 | |
+| 2026-11-29 | v3 | the walk's two 64-bit divisions removed (17); shapes frozen | 205,872 (first scored run) | 31,543 | 72,577 |
+| 2026-11-29 | v3 | the headline moved to this shape; final score.py run | **226,703** | 34,249 | 71,146 |
+| 2026-11-30 | v3 | the same tree, rerun before round 18 (the baseline of the next rows) | 253,888 | 38,452 | 79,808 |
 
-The v1 and v2 rows are on different shapes and different census
-definitions, so they cannot be compared by one paired run (Rule 4); the
-components were each measured paired and interleaved, and multiply to the
-v2 engine's figures (OPTIMIZATION_LOG.md: 2.6x and 1.5x in round 1 on the v1
-shapes; the block size priced at 2.2x and 3.4x of work in round 2; 1.064x,
-1.21x, 1.106x and 1.027x at SCORE in rounds 4-6; 1.20x, 1.044x, 1.047x and
-1.191x in rounds 7, 8, 10 and 11).
+From round 18 the headline is the 84-digit length (A052093 a(14)); the
+78-digit shape keeps its own column as SCORE_4P:
 
-## Wall clock at the scored rates
+| date | engine | change | SCORE (84-digit fourth powers) | 4P | 5L | 3X | A10 |
+|---|---|---|---|---|---|---|---|
+| 2026-11-30 | v3 | the a(14) shapes frozen (paired harness's v3 rates) | ~441,000 | 253,888 | 38,452 | ~8,870,000 | 79,808 |
+| 2026-11-30 | v4 | round 18: chunks sized by their keys, the cell list, cached tables, K = 9 with its back-off, the binomial cheap pass, the walk's loop; first scored run | **756,709** | 410,736 | 70,537 | 65,309,463 | 101,587 |
+| 2026-12-01 | v4 | round 18.8: the `[STATUS]` ETA from the work profile (launcher and model only, the engine unchanged); the last scored run before the pause; only its SCORE was recorded | 716,926 (the desktop's load) | — | — | — | — |
 
-At the model's quantiles (README, "The model"), sweep time only:
+The rows before the freeze are the paired, interleaved ablation harness's
+rates on the same windows (OPTIMIZATION_LOG.md rounds 14-17), not score.py
+runs. A052099 runs at about half its v2 rate on v3 (one-left digits are
+filtered loosely in stage 2 and exactly in stage 3; stage 2.5 is gone); it is
+complete, so only score.py's time pays for it.
 
-| term | rate (roots/s) | median | P90 |
-|---|---|---|---|
-| a(8) | 1.7·10^12 to 5·10^12 (estimated: no term-free window; OPTIMIZATION_LOG.md) | 0.6-1.9 s | 2-6 s |
-| a(9) | 1.0·10^14 for its first 3.3·10^13 roots, then 4.0·10^13 | 1.3 s | 3.8 s |
-| a(10) | 1.56·10^14 | 3.5 s | 12.8 s |
+**Paused 2026-12-01.** The campaigns stopped with engine v4 as it stands
+above: A052099 complete, and the same-frequency entries paused at A052093's
+a(14) and the a(15)s of A054212 and A052071. The headline shape still sits
+at A052093 a(14)'s 84-digit length. At the pause, the work-profile clocks
+from the cursors (README, "At the pause") are:
 
-Plus the canary prelude (a(2)..a(7) from their starts: about 1 s) at every
-campaign start, the kernels' first compile (once per machine, cached by
-CuPy; a(10)'s whole P90 range meets two kernel configurations, a(9)'s
-three); the model's tables are precomputed in model_results.json (startup
-1.6 s in all, the prelude included).
+* about 4 days to the end of that length;
+* a median of about 4.5 days on A054212 a(15)'s 105-digit length;
+* a median of about 13 days on A052071 a(15)'s 75-digit length.
 
-## The campaign against these rates (2026-11-29)
+Neither a(15) length has a frozen shape. Where the headline should sit
+(CLAUDE.md 3b) and the pricing at those lengths (5g) are the first work of a
+resumption (OPTIMIZATION_LOG.md, "Paused").
 
-The owner's campaign found a(8), a(9) and a(10) in 29.2 s of clock in all.
-That covers 2.69·10^15 roots of line, the canary prelude and the nine
-confirmation legs. At the rates above the plan was 28 to 32 s, made up of:
+The scored rates of every shape, 2026-11-30 (score.py, three runs each;
+engine v3 the run before round 18, engine v4 after it, both the same day):
 
-* the startup with the prelude, 1.6 s;
-* a(8), 1.8–5.3 s, its rate bracketed;
-* a(9), 6.2 s;
-* a(10), 15.4 s;
-* about a second of confirmations for each find.
+| shape | engine v3 | engine v4 |
+|---|---|---|
+| SCORE (A052093 a(14), 84 digits) | (4.41·10^14, paired) | 7.57·10^14 |
+| SCORE_4L (A052093 a(14), 98 digits) | (2.51·10^13, paired) | 4.63·10^13 |
+| SCORE_3X (A052071 a(14), 70 digits) | (8.87·10^15, paired) | 6.53·10^16 |
+| SCORE_4P (A052093 a(13), 78 digits) | 2.54·10^14 | 4.11·10^14 |
+| SCORE_5L (A054212 a(14), 98 digits) | 3.85·10^13 | 7.05·10^13 |
+| SCORE_5M (A054212 a(13), 91 digits) | 1.44·10^13 | 1.51·10^13 |
+| SCORE_4M (A052093 a(12), 72 digits) | 1.75·10^14 | 2.46·10^14 |
+| SCORE_3L (A052071 a(12), 60 digits) | 2.71·10^15 | 7.38·10^15 |
+| SCORE_4O (A052093 a(8), 48 digits) | 5.43·10^12 | 6.49·10^12 |
+| SCORE_5O (A054212 a(11), 77 digits) | 6.82·10^12 | 7.86·10^12 |
+| SCORE_3O (A052071 a(10), 50 digits) | 6.39·10^14 | 1.59·10^15 |
+| SCORE_A10 / A9 / A9B / A8 | 7.98·10^13 / 4.56·10^13 / 9.38·10^12 / 5.25·10^13 | 1.02·10^14 / 6.20·10^13 / 1.06·10^13 / 6.21·10^13 |
 
-Between the evidence records' write times, which have one-second resolution
-and include each find's confirmations, a(9)'s line took 9 s and a(10)'s
-14 s. **The campaign ran at its benchmark rates.** The method and the clocks
-are in RESULTS.md, "The campaign against its rates". The engine is final:
-the entry is complete, so nothing further will be optimized or scored here.
+**Rates vary along a line** by 2-3x (the prefix's digit structure moves
+with the leading digits): the 84-digit length ran 1.5-1.9·10^15 roots/s at
+two windows and 5.7·10^14 (engine v3) averaged over 40; the cubes' 70-digit
+length runs from 5·10^15 roots/s to 1.4·10^19 (stretches the planner rules
+out whole), and the start of every line is its slowest stretch. Since round
+18 the clocks in the README are line averages: windows at random offsets
+over the stretch a campaign still has to sweep, seconds per root averaged --
+since 18.7 hundreds of them, by strata of the line (for the fifth powers'
+98-digit length, long runs of consecutive segments, since its rate there
+depends on which wheels are resident).
 
 ## The host side
 
-The device is the only side that sweeps: the host derives each census
-block's prefix configuration (3.3 µs a block, overlapped with the device in
-chunks of 1,024 blocks), packs the launches, and handles the squares listed
-at distance 0 or 1 — a few dozen a term, each verified by the oracle in
-microseconds. Measured at SCORE: 99.1% of wall clock in the two kernels
-(OPTIMIZATION_LOG.md round 11). There is no classification pool to size
-(CONVENTIONS.md, "Sizing a hunt"): a find's confirmations take about a
-second, once per term, and run in-process.
+The device is the only side that sweeps: the planner (block prefixes,
+counting sort) runs on the device; the host derives the configurations of a
+chunk from one readback, launches a stage 2 per configuration and a stage 3
+per queue-full, and verifies the pairs listed at distance 0 or 1 with the
+oracle. Averaged over the day-long lengths the host's share is 7-11% of wall
+clock (OPTIMIZATION_LOG.md, round 18's phase split), most of it per chunk,
+which is why a chunk is now sized by its keys. There is no classification
+pool to size.
+
+**Device memory** (CLAUDE.md 5f): a 1 GiB key buffer and a 2 GiB stage-3
+queue, at most 6 GiB of laid-out wheels (allocated outside CuPy's pool) and
+~0.5 GiB of planner buffers: about 10 GiB at the 98-digit lengths, against
+~3.6 GiB at engine v3; 13.6 GiB of the 24 GiB card stayed free with the
+desktop's share in round 18's measurements.

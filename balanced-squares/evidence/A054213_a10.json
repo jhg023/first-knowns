@@ -1,0 +1,29 @@
+{
+ "sequence": "A054213",
+ "forms": "a(n) = smallest fifth power whose decimal expansion digits occur with same frequency n",
+ "a(n)": 2901028884340293341289422141398144918194908893831439300310212924008032,
+ "oeis_terms": {
+  "10": 2901028884340293341289422141398144918194908893831439300310212924008032
+ },
+ "n": 10,
+ "settles": [
+  10
+ ],
+ "how": "free: the fifth power of the published A054212 a(10)",
+ "root": 78074715540102,
+ "exponent": 5,
+ "digits": 70,
+ "distinct_digits": 7,
+ "digit_set": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  8,
+  9
+ ],
+ "verification": "from integers alone: the root raised to the power gives exactly this value; every one of its digits occurs exactly 10 times (7 distinct, 70 digits); an exact integer root by bisection gives the root back",
+ "least_claim": "A054212 a(n) is published (Frank A. Stevenson, 2024-01-02) and this project's canary prelude rediscovers it from the starts of every line of its n (each shorter length swept whole, its own length to the root) with the GPU engine, listing it as the least term (RESULTS.md, 'The published terms, reproduced'); A054213(n) = A054212(n)^5 by the two names",
+ "found_utc": "2026-11-29T19:13:32Z"
+}

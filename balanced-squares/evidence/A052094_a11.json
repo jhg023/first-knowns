@@ -1,0 +1,110 @@
+{
+ "sequence": "A052094",
+ "forms": "a(n) = smallest fourth power whose decimal expansion digits occur with same frequency n",
+ "a(n)": 10001662757287827021622807725685008276551166226555021770876860515871851810816,
+ "oeis_terms": {
+  "11": 10001662757287827021622807725685008276551166226555021770876860515871851810816
+ },
+ "n": 11,
+ "settles": [
+  11
+ ],
+ "root": 10000415663404828664,
+ "power": 10001662757287827021622807725685008276551166226555021770876860515871851810816,
+ "digits": 77,
+ "distinct_digits": 7,
+ "digit_counts": {
+  "0": 11,
+  "1": 11,
+  "2": 11,
+  "5": 11,
+  "6": 11,
+  "7": 11,
+  "8": 11
+ },
+ "verification": "3-way",
+ "leg1_engine": "GPU engine balanced_gpu v3: listed at distance 0 (every one of its 77 digits counted on the device)",
+ "leg2_definition": "oracle: an exact integer e-th root gives it back; str() has N digits, k distinct, each n times; distance 0 over every k-subset",
+ "leg3_rederivation": {
+  "alternate_wheel": "the census block [10000415663404800000, 10000415663404828665) re-swept at wheel depth 1 (production 2): identical census, least term the same root",
+  "cpu_engine": "balanced_search.census over the roots [10000415663404528664, 10000415663404828664]: this root is its only term; digit counts by divmod agree"
+ },
+ "least_claim": {
+  "lines": [
+   {
+    "distinct_digits": 1,
+    "digits": 11,
+    "swept_from_root": 317,
+    "start_root": 325,
+    "swept_to_root": 562,
+    "whole": true,
+    "terms": 0
+   },
+   {
+    "distinct_digits": 2,
+    "digits": 22,
+    "swept_from_root": 177828,
+    "start_root": 177828,
+    "swept_to_root": 316227,
+    "whole": true,
+    "terms": 0
+   },
+   {
+    "distinct_digits": 3,
+    "digits": 33,
+    "swept_from_root": 100000000,
+    "start_root": 100000001,
+    "swept_to_root": 177827941,
+    "whole": true,
+    "terms": 0
+   },
+   {
+    "distinct_digits": 4,
+    "digits": 44,
+    "swept_from_root": 56234132520,
+    "start_root": 56234132520,
+    "swept_to_root": 99999999999,
+    "whole": true,
+    "terms": 0
+   },
+   {
+    "distinct_digits": 5,
+    "digits": 55,
+    "swept_from_root": 31622776601684,
+    "start_root": 31622776601693,
+    "swept_to_root": 56234132519034,
+    "whole": true,
+    "terms": 0
+   },
+   {
+    "distinct_digits": 6,
+    "digits": 66,
+    "swept_from_root": 17782794100389229,
+    "start_root": 17782794100394168,
+    "swept_to_root": 31622776601683793,
+    "whole": true,
+    "terms": 0
+   },
+   {
+    "distinct_digits": 7,
+    "digits": 77,
+    "swept_from_root": 10000000000002700000,
+    "start_root": 10000000000002777778,
+    "swept_to_root": 10000415663404828664
+   }
+  ],
+  "basis": "every line of n shorter than this one swept whole and this one from its start to the root, every root judged by the census block holding it; a root the engine did not list was dropped only for a digit its block's sets forbid below the common prefix, a class mod 9 its set excludes, or an infeasible prefix; each start is the least admissible value of its length (README)",
+  "canaries": "a(2)..a(7) rediscovered over every line of their n by this run",
+  "cursor_key": "A052093|e=4|lines=k*n digits, k=1..10, from the root of each start|census=(block,set) pairs, blocks 10^5|floor=27|xor-mix=9e3779b97f4a7c15"
+ },
+ "census_at_find": "census depth 27:14628469216 36:591063708 45:23856089 54:963393 63:39295 full:32552 | dist 1:0 2:43 3:175 4+:32333",
+ "model_P_at_find": 0.7175131482525297,
+ "found_utc": "2026-11-29T19:27:42Z",
+ "also_settles": [
+  {
+   "sequence": "A052093",
+   "n": 11,
+   "a(n)": 10000415663404828664
+  }
+ ]
+}

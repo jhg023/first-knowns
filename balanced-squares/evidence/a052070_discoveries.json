@@ -1,0 +1,29 @@
+[
+ {
+  "sequence": "A052070",
+  "forms": "a(n) = smallest square all of whose digits occur with the same frequency n",
+  "a(n)": 405004504555540504005554404554044500544400,
+  "oeis_terms": {
+   "14": 405004504555540504005554404554044500544400
+  },
+  "n": 14,
+  "settles": [
+   14
+  ],
+  "how": "free: the square of the published A052069 a(14)",
+  "root": 636399642171128584620,
+  "exponent": 2,
+  "digits": 42,
+  "distinct_digits": 3,
+  "digit_set": [
+   0,
+   4,
+   5
+  ],
+  "verification": "from integers alone: the root raised to the power gives exactly this value; every one of its digits occurs exactly 14 times (3 distinct, 42 digits); an exact integer root by bisection gives the root back",
+  "least_claim": "A052069 a(14) is published (Bert Dobbelaere, 2025-11-11) and A052070(n) = A052069(n)^2 by the two names; NOT re-swept here (its 42-digit line holds 3.2e20 roots below it)",
+  "found_utc": "2026-11-29T19:13:32Z",
+  "label": "FREE",
+  "t": 1795979612.4025216
+ }
+]

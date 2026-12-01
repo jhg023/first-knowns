@@ -1112,6 +1112,13 @@ has read one project can navigate all of them.
    - `Status: COMPLETE` — the stated range is exhausted; results final.
    - `Status: PAUSED — open to others` — not currently running; anyone
      is welcome to extend it (say exactly where the frontier stands).
+
+   A project whose entries stand differently gives each group its own
+   word, naming the entries, and the top-level table's status cell
+   carries the same words. balanced-squares reads `Status: COMPLETE for
+   A052099; PAUSED — open to others for A052093/A052094, A054212/A054213
+   and A052071/A052072` (owner directive 2026-12-01: an entry that is
+   complete is recorded as COMPLETE even while its siblings are paused).
 4. *The problem* — definition, history, why it is open, prior frontier
    with attribution.
 5. *The mathematics of the engine* — how the search actually works.
@@ -1162,7 +1169,10 @@ The **status cell is a summary, not a report.** It is three things, in
 this order, and nothing else:
 
 1. the **status word**, bold — identical to the project README's status
-   line (`ACTIVE` / `COMPLETE` / `PAUSED — open to others`);
+   line (`ACTIVE` / `COMPLETE` / `PAUSED — open to others`; one bold word
+   per group of entries, each naming its entries, where they stand
+   differently: `**COMPLETE** for A052099; **PAUSED — open to others** for
+   ...`);
 2. **what was found** — which terms, the date they were found and
    verified, and the frontier that broke ("the first advance since
    2014"). One sentence;
